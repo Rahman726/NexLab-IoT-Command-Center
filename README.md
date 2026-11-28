@@ -4,7 +4,7 @@ NexLab IoT Command Center is an IoT monitoring and device management platform in
 
 ## Current status
 
-The repository contains a responsive Phase 1 frontend simulation and a Phase 2 local-development API. The frontend still uses its own simulated data; it is not connected to the backend yet. The backend uses FastAPI, SQLAlchemy, SQLite, Pydantic, and WebSockets to demonstrate projects, devices, readings, and alerts. No real hardware, MQTT broker, authentication, or production security is included.
+The repository contains the Phase 1 dashboard simulation, Phase 2 local API, and Phase 3 universal device registry. The registry UI uses the API for projects and device records; dashboard charts and controls remain simulated. Adapter catalogs and message validation are present, while hardware, MQTT, HTTP device transport, Bluetooth/BLE, and serial connections are not active.
 
 ## Project goals
 
@@ -41,6 +41,13 @@ These platform features are planned; they are not connected to the Phase 1 simul
 - SQLAlchemy ORM with SQLite for local development.
 - WebSocket broadcast for newly submitted sensor readings.
 
+### Phase 3 device architecture
+
+- Universal device records associated with projects, with category, type, manufacturer/model, protocol, status, public metadata, and validated capabilities.
+- Modular board and protocol adapter interfaces with a shared device-message schema.
+- SQLite additive schema migration for existing Phase 2 device records.
+- Per-device credential hash storage primitives; credential provisioning and authenticated ingestion are not enabled.
+
 ### Planned future platform components
 
 - Device messaging: MQTT, using a broker such as Eclipse Mosquitto.
@@ -50,6 +57,8 @@ These platform features are planned; they are not connected to the Phase 1 simul
 
 ## Architecture overview
 
+See [Universal Device Integration Architecture](docs/DEVICE_INTEGRATION.md) for Phase 3 registry fields, adapter modes, message shape, APIs, and credential boundaries.
+
 ~~~text
 IoT devices / ESP32 firmware
           │ telemetry and status (MQTT)
@@ -57,35 +66,39 @@ IoT devices / ESP32 firmware
      MQTT broker
           │
           ▼
- Device MQTT path (planned) ───── PostgreSQL (future)
+ Device transports (future)
           │
           ▼
-      Future ingestion
-          │
-          └────────────── Web API
-                         │
-                         ▼
-              React dashboard (simulation)
+ Adapter interfaces ──────────────┐
+ (validation only in Phase 3)       │
+                                   ▼
+                         FastAPI registry API ── SQLite
+                                   │
+                 ┌─────────────────┴──────────────────┐
+                 ▼                                    ▼
+       React device registry              React dashboard (simulation)
 ~~~
 
-The current backend uses SQLite locally. The MQTT path and PostgreSQL storage shown above are future architecture. Device commands will follow a controlled backend-to-broker path. Authentication, encrypted connections, input validation, and safe handling of secrets are requirements before connecting real devices.
+The local backend uses SQLite. Device transports, broker ingestion, and PostgreSQL are future architecture. Adapter entries describe extension points and schema validation only; they do not claim hardware compatibility or create connections. No vehicle movement or flight-control commands are included.
 
 ## Current implementation boundaries
 
 - Sample device records, sensor readings, and alerts are defined in the frontend source.
 - Temperature and humidity values update locally in the browser every few seconds.
 - Switches only update local UI state; they do not publish commands.
-- Frontend switches and charts remain local UI simulation and do not call the backend.
+- Frontend registry reads and creates device records through the backend API; dashboard switches and charts remain local simulation.
 - The backend stores development data in a local SQLite file and optionally seeds sample rows.
-- The backend has no authentication, authorization, MQTT integration, real device connection, or production security controls.
+- Device credentials are represented by a hash-only storage model/service, but there is no credential provisioning endpoint, API authentication, authorization, MQTT integration, real device connection, or production security controls.
+- Sensitive metadata keys are rejected, and validation responses omit submitted values.
 
 ## Development roadmap
 
 1. Foundation and Phase 1 UI: complete the responsive frontend simulation.
 2. Phase 2 backend: add local API, SQLite models, sample seed data, validation, and WebSocket reading events.
-3. Frontend integration: connect dashboard views to the backend behind clear loading and error states.
-4. Device integration: define MQTT contracts and add a sample firmware client and controlled command flow.
-5. Hardening: add access control, production data storage, observability, and deployment-specific security before real devices are connected.
+3. Universal device architecture: registry pages, extensible adapter interfaces, standard messages, and capability metadata.
+4. Frontend integration: connect telemetry views to authorized backend data behind clear loading and error states.
+5. Device integration: define transport security and contracts before implementing specific hardware links.
+6. Hardening: add access control, production data storage, observability, and deployment-specific security before real devices are connected.
 
 ## Installation and local development
 
@@ -144,7 +157,7 @@ Vite writes production assets to frontend/dist/.
 
 ## Vercel preparation
 
-The frontend is ready for Vercel static-build configuration; it has not been deployed.
+The frontend is ready for Vercel static-build configuration; it has not been deployed. The Vite `/api` and `/ws` proxies only apply during local development. A deployed registry needs a separately hosted API and an equivalent production proxy or API base URL.
 
 When importing the repository into Vercel, use:
 
@@ -165,18 +178,23 @@ NexLab-IoT-Command-Center/
 ├── .gitignore
 ├── LICENSE
 ├── docs/
-│   └── PROJECT_OVERVIEW.md
+│   ├── PROJECT_OVERVIEW.md
+│   └── DEVICE_INTEGRATION.md
 ├── frontend/
 │   ├── index.html
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── vite.config.js
+│   ├── scripts/
 │   └── src/
 │       ├── components/
-│       └── data/
+│       ├── data/
+│       └── lib/
 ├── backend/
 │   ├── app/
+│   │   ├── adapters/
 │   │   ├── api/
+│   │   ├── domain/
 │   │   ├── models/
 │   │   ├── schemas/
 │   │   └── services/
@@ -186,7 +204,7 @@ NexLab-IoT-Command-Center/
 └── firmware/
 ~~~
 
-The frontend simulation and local-development backend are implemented. Firmware integration remains a later phase.
+The dashboard simulation, project/device registry, and local-development API are implemented. Physical transport and firmware integration remain later phases.
 
 ## Security principles
 

@@ -1,8 +1,9 @@
-import { Activity, Bell, ChartNoAxesCombined, Cpu, LayoutDashboard, Settings2, X } from 'lucide-react'
+import { Activity, Bell, ChartNoAxesCombined, Cpu, LayoutDashboard, Network, Settings2, X } from 'lucide-react'
 
 const items = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, target: 'dashboard' },
   { id: 'devices', label: 'Devices', icon: Cpu, target: 'devices' },
+  { id: 'registry', label: 'Device Registry', icon: Network, target: 'registry' },
   { id: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined, target: 'analytics' },
   { id: 'alerts', label: 'Alerts', icon: Bell, target: 'alerts' },
   { id: 'settings', label: 'Settings', icon: Settings2, target: 'settings' },
@@ -35,7 +36,7 @@ function Sidebar({ activeNav, onNavigate, mobileOpen, onClose }) {
         <p className="mt-1 text-[11px] leading-5 text-slate-500">Values are generated locally for this Phase 1 preview.</p>
         <span className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wide text-cyan-300"><span className="pulse-dot" /> DEMO ENVIRONMENT</span>
       </div>
-      <div className="sidebar-footer flex items-center justify-between border-t border-white/[0.06] px-2 pt-4 text-[10px] text-slate-600"><span>v0.1.0 · Phase 1</span><span>●●●</span></div>
+      <div className="sidebar-footer flex items-center justify-between border-t border-white/[0.06] px-2 pt-4 text-[10px] text-slate-600"><span>v0.3.0 · Phase 3</span><span>●●●</span></div>
     </aside>
   )
 }

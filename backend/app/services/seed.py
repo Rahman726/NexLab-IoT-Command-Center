@@ -24,6 +24,10 @@ def seed_database(session_factory: sessionmaker) -> None:
             project_id=project.id,
             name="Living Room Hub",
             device_type="environmental_sensor",
+            category="custom",
+            connection_protocol="custom",
+            metadata_json={"zone": "A", "sample": True},
+            capabilities=["temperature_sensor", "humidity_sensor", "battery_monitor"],
             location="Main residence · Zone A",
             status="online",
         )
@@ -31,6 +35,10 @@ def seed_database(session_factory: sessionmaker) -> None:
             project_id=project.id,
             name="Greenhouse Sensor",
             device_type="environmental_sensor",
+            category="custom",
+            connection_protocol="custom",
+            metadata_json={"zone": "B", "sample": True},
+            capabilities=["temperature_sensor", "humidity_sensor"],
             location="Garden · Zone B",
             status="online",
         )
@@ -38,6 +46,10 @@ def seed_database(session_factory: sessionmaker) -> None:
             project_id=project.id,
             name="Workshop Node",
             device_type="environmental_sensor",
+            category="custom",
+            connection_protocol="custom",
+            metadata_json={"zone": "C", "sample": True},
+            capabilities=["battery_monitor"],
             location="Workshop · Zone C",
             status="offline",
         )

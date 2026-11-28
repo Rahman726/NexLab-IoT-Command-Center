@@ -6,6 +6,7 @@ import MetricCard from './components/MetricCard.jsx'
 import DeviceCard from './components/DeviceCard.jsx'
 import ControlPanel from './components/ControlPanel.jsx'
 import AlertsPanel from './components/AlertsPanel.jsx'
+import DeviceRegistry from './components/DeviceRegistry.jsx'
 import { createInitialReadings, initialAlerts, initialControls, initialDevices } from './data/mockData.js'
 
 const SensorChart = lazy(() => import('./components/SensorChart.jsx'))
@@ -107,9 +108,10 @@ function App() {
               <section id="alerts" className="scroll-mt-24"><AlertsPanel alerts={initialAlerts} /></section>
             </div>
           </div>
+          <DeviceRegistry />
           <footer className="mt-12 flex flex-col gap-2 border-t border-white/[0.06] pt-5 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-            <span>© 2026 NexLab IoT Command Center <span className="mx-1 text-slate-700">·</span> Phase 1 simulation</span>
-            <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-cyan-500" /> No hardware or backend connected</span>
+            <span>© 2026 NexLab IoT Command Center <span className="mx-1 text-slate-700">·</span> Phase 3 registry</span>
+            <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-cyan-500" /> Registry API · Hardware transport inactive</span>
           </footer>
         </div>
       </main>

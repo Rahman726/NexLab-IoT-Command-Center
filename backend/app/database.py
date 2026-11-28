@@ -4,10 +4,32 @@ from collections.abc import Generator
 from pathlib import Path
 
 from fastapi import Request
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+
+
+_SQLITE_DEVICE_COLUMNS = {
+    "category": "VARCHAR(32) NOT NULL DEFAULT 'custom'",
+    "manufacturer": "VARCHAR(100)",
+    "model": "VARCHAR(100)",
+    "connection_protocol": "VARCHAR(32) NOT NULL DEFAULT 'custom'",
+    "metadata": "JSON NOT NULL DEFAULT '{}'",
+    "capabilities": "JSON NOT NULL DEFAULT '[]'",
+}
+
+
+def upgrade_existing_schema(engine) -> None:
+    """Add Phase 3 device fields to an existing Phase 2 SQLite database."""
+    if engine.dialect.name != "sqlite" or not inspect(engine).has_table("devices"):
+        return
+
+    existing = {column["name"] for column in inspect(engine).get_columns("devices")}
+    with engine.begin() as connection:
+        for name, definition in _SQLITE_DEVICE_COLUMNS.items():
+            if name not in existing:
+                connection.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {definition}"))
 
 
 def create_database_engine(database_url: str):

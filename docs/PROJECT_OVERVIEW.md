@@ -4,21 +4,27 @@
 
 NexLab IoT Command Center is an IoT monitoring and device management platform in development. It aims to bring device inventory, connectivity, telemetry, alerts, and supported management actions into a unified operator experience.
 
-## Phase 1 and Phase 2 scope
+## Implemented phases
 
 Phase 1 provides a responsive frontend simulation built with React, JavaScript, and Vite. It includes dashboard summaries, simulated environmental charts, sample device cards, local-only control switches, and sample alerts.
 
-The Phase 1 frontend simulation is not connected to the backend. Phase 2 adds a local-development API and SQLite storage, but there is still no device firmware, real device, MQTT connection, authentication, or production security.
+Phase 2 adds a local FastAPI/SQLite API. Phase 3 adds a project-associated universal device registry, adapter descriptors, capability/protocol choices, standardized message validation, and a responsive registry UI. The dashboard's sensor charts and switches remain a simulation; no hardware or external transport is connected.
 
 ## Intended components
 
 ### Frontend (frontend/)
 
-React/Vite web interface for device inventory, status, simulated telemetry charts, sample alerts, and local-only demo controls.
+React/Vite web interface for simulated telemetry plus an API-backed Device Registry, Add Device form, and Device Details view.
 
 ### Backend (backend/)
 
-Implemented Phase 2 local API with FastAPI, Pydantic schemas, SQLAlchemy models, SQLite persistence, development seed data, REST endpoints for projects/devices/readings/alerts, and WebSocket broadcasts for new readings. The frontend is not connected to this API yet.
+Implemented local API with FastAPI, Pydantic schemas, SQLAlchemy models, SQLite persistence, an additive Phase 3 device-table migration, development seed data, project/device/reading/alert REST routes, adapter/options catalogs, and WebSocket broadcasts for sensor readings. The registry UI calls project and device endpoints; dashboard charts still use local demo data.
+
+### Adapter architecture (backend/app/adapters/)
+
+Board-family interfaces cover ESP32, Raspberry Pi, Arduino, STM32, robotics, vehicles, and custom adapters. Protocol entries cover MQTT, HTTP/REST, WebSocket, Bluetooth Classic, BLE, and serial. Adapters validate a common message shape; catalog entries are marked `interface_only` or `simulated`, and no external transport is started.
+
+See [DEVICE_INTEGRATION.md](DEVICE_INTEGRATION.md) for the message contract, adapter catalog boundary, and security details.
 
 ### Firmware (firmware/)
 
@@ -36,13 +42,15 @@ Architecture notes, API and message contracts, setup guidance, and operational d
 4. The frontend reads authorized data through the backend API.
 5. A user action is validated by the backend before any supported device command is sent through the broker.
 
-The MQTT and device portions remain planned. The current backend accepts local REST requests and broadcasts newly created sensor readings over WebSockets.
+The current backend accepts local REST requests, serves registry records and adapter metadata, and broadcasts sensor-reading events. Device transports and firmware ingestion remain future work.
 
 ## Technology direction
 
 - Frontend: React, JavaScript, Vite, Tailwind CSS, Recharts, Lucide React, and Framer Motion.
 - Backend: Python, FastAPI, Pydantic, and SQLAlchemy.
 - Phase 2 local storage: SQLite.
+- Phase 3 device categories, protocols, and capabilities use validated domain enums and JSON fields.
+- Adapter interfaces normalize a shared device-message contract.
 - Future device messaging: MQTT.
 - Future production data storage: PostgreSQL; time-series needs remain to be evaluated.
 - Firmware: ESP32-compatible C++ with PlatformIO or Arduino tooling.
@@ -53,9 +61,21 @@ The MQTT and device portions remain planned. The current backend accepts local R
 - Sample device records, sensor readings, and alerts are defined in frontend source.
 - Temperature and humidity values change locally in the browser every few seconds.
 - Switches change only local UI state and do not send commands.
-- The frontend remains a local simulation and is not connected to the API.
-- The local API persists demo/request data in SQLite and has no authentication, MQTT broker, or hardware connection.
+- Dashboard sensor charts/controls remain local simulation; the device registry uses the local API.
+- The local API persists demo/request data in SQLite and has no active device transport, credential provisioning, API authentication, or authorization.
+- Credential primitives generate high-entropy secrets and store only hashes, but are not exposed by the API. Credentials never appear in device response schemas.
+- Protocol and board-family catalog entries do not guarantee compatibility or create a live connection.
 - The backend is a development foundation, not production-ready security.
+
+## Registry API
+
+- `GET /api/devices` and `POST /api/devices`
+- `GET /api/devices/{device_id}`
+- `GET /api/device-options`
+- `GET /api/adapters`
+- Existing Phase 2 project, sensor-reading, alert, health, and WebSocket endpoints remain available.
+
+The common `DeviceMessage` schema contains device/project IDs, timestamp, message type, telemetry, status, and metadata. It is currently used by adapter validation interfaces; there is no authenticated device-ingestion endpoint yet.
 
 ## Backend local setup
 
@@ -63,7 +83,7 @@ See [backend/README.md](../backend/README.md) for Python setup, configuration, A
 
 ## Frontend deployment preparation
 
-The Vite app is configured for a static Vercel build. Set the Vercel project root to frontend; use npm install, npm run build, and dist as the output directory. No environment variables are needed for the simulation. This preparation does not mean the project has been deployed.
+The Vite app is configured for a static Vercel build. Set the Vercel project root to frontend; use npm install, npm run build, and dist as the output directory. This does not deploy the API. The local Vite proxy is development-only; deployment needs a separately hosted API and an equivalent routing/API URL configuration. This preparation does not mean the project has been deployed.
 
 ## Security principles for future implementation
 

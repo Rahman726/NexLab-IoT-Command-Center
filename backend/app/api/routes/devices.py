@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Device, Project
-from app.schemas import DeviceCreate, DeviceRead
+from app.schemas import DeviceCreate, DeviceDetailsRead, DeviceRead
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -29,8 +30,30 @@ def create_device(payload: DeviceCreate, db: Session = Depends(get_db)) -> Devic
         if project_exists is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
 
-    device = Device(**payload.model_dump())
+    device = Device(
+        project_id=payload.project_id,
+        name=payload.name,
+        device_type=payload.device_type,
+        category=payload.category.value,
+        manufacturer=payload.manufacturer,
+        model=payload.model,
+        connection_protocol=payload.connection_protocol.value,
+        status=payload.status.value,
+        metadata_json=payload.metadata,
+        capabilities=[capability.value for capability in payload.capabilities],
+        location=payload.location,
+    )
     db.add(device)
     db.commit()
     db.refresh(device)
+    return device
+
+
+@router.get("/{device_id}", response_model=DeviceDetailsRead)
+def get_device(device_id: int, db: Session = Depends(get_db)) -> Device:
+    device = db.scalar(
+        select(Device).options(selectinload(Device.project)).where(Device.id == device_id)
+    )
+    if device is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found.")
     return device
