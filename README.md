@@ -121,6 +121,17 @@ uvicorn app.main:app --reload
 
 The API is at http://127.0.0.1:8000, interactive docs at http://127.0.0.1:8000/docs, and health check at http://127.0.0.1:8000/api/health. See [backend setup and API notes](backend/README.md) for configuration, endpoints, and tests. The Phase 1 frontend remains on simulated data until a separate integration phase.
 
+### Run the dashboard and backend together
+
+After installing the frontend dependencies and setting up the backend virtual environment, run this from the repository root:
+
+~~~powershell
+cd frontend
+npm run dev:full
+~~~
+
+Open http://127.0.0.1:9000. Vite serves the dashboard there and forwards `/api` and `/ws` requests to the FastAPI service on port 8000, so the browser uses one local address. Stop both services with Ctrl+C. The dashboard itself still displays Phase 1 simulated readings until frontend API integration is implemented.
+
 ### Frontend production build
 
 ~~~bash

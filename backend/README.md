@@ -22,6 +22,8 @@ uvicorn app.main:app --reload
 
 The API listens at http://127.0.0.1:8000. Interactive API documentation is at /docs.
 
+To run the dashboard and backend together under one browser address, install the frontend dependencies, then run `npm run dev:full` from `frontend/`. Open http://127.0.0.1:9000; Vite proxies `/api` and `/ws` to this API service.
+
 ## Endpoints
 
 - GET /api/health
