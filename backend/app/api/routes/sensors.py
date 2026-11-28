@@ -1,0 +1,72 @@
+"""Sensor reading endpoints and development WebSocket stream."""
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Device, SensorReading
+from app.schemas import SensorReadingCreate, SensorReadingRead
+from app.services.websocket_manager import sensor_connections
+
+router = APIRouter(prefix="/sensors", tags=["sensors"])
+websocket_router = APIRouter(tags=["websockets"])
+
+
+@router.get("/readings", response_model=list[SensorReadingRead])
+def list_sensor_readings(
+    device_id: int | None = Query(default=None, gt=0),
+    sensor_type: str | None = Query(default=None, min_length=1, max_length=50),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> list[SensorReading]:
+    statement = select(SensorReading).order_by(SensorReading.recorded_at.desc()).limit(limit)
+    if device_id is not None:
+        statement = statement.where(SensorReading.device_id == device_id)
+    if sensor_type is not None:
+        statement = statement.where(SensorReading.sensor_type == sensor_type)
+    return list(db.scalars(statement).all())
+
+
+@router.post(
+    "/readings",
+    response_model=SensorReadingRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_sensor_reading(
+    payload: SensorReadingCreate,
+    db: Session = Depends(get_db),
+) -> SensorReading:
+    device_exists = db.scalar(select(Device.id).where(Device.id == payload.device_id))
+    if device_exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found.")
+
+    reading = SensorReading(
+        **payload.model_dump(exclude={"recorded_at"}),
+        recorded_at=payload.recorded_at or datetime.now(timezone.utc),
+    )
+    db.add(reading)
+    db.commit()
+    db.refresh(reading)
+
+    response = SensorReadingRead.model_validate(reading)
+    await sensor_connections.broadcast(
+        {
+            "type": "sensor_reading.created",
+            "data": response.model_dump(mode="json"),
+        }
+    )
+    return reading
+
+
+@websocket_router.websocket("/ws/sensors")
+async def sensor_updates(websocket: WebSocket) -> None:
+    await sensor_connections.connect(websocket)
+    try:
+        while True:
+            # Keep the connection open; client messages are intentionally not commands.
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        await sensor_connections.disconnect(websocket)

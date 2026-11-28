@@ -1,0 +1,121 @@
+"""REST API and WebSocket behavior tests."""
+
+
+def create_project_and_device(client):
+    project_response = client.post(
+        "/api/projects",
+        json={"name": "Test lab", "description": "API test project"},
+    )
+    assert project_response.status_code == 201
+    project_id = project_response.json()["id"]
+
+    device_response = client.post(
+        "/api/devices",
+        json={
+            "project_id": project_id,
+            "name": "Test sensor",
+            "device_type": "environmental_sensor",
+            "location": "Test room",
+            "status": "online",
+        },
+    )
+    assert device_response.status_code == 201
+    return project_response.json(), device_response.json()
+
+
+def test_health_endpoint_checks_database(client):
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "ok"}
+
+
+def test_project_device_reading_and_alert_list_endpoints(client):
+    project, device = create_project_and_device(client)
+
+    assert client.get("/api/projects").json()[0]["id"] == project["id"]
+    assert client.get("/api/devices", params={"project_id": project["id"]}).json()[0]["id"] == device["id"]
+
+    reading_response = client.post(
+        "/api/sensors/readings",
+        json={
+            "device_id": device["id"],
+            "sensor_type": "temperature",
+            "value": 23.5,
+            "unit": "°C",
+        },
+    )
+    assert reading_response.status_code == 201
+    reading = reading_response.json()
+
+    readings_response = client.get(
+        "/api/sensors/readings",
+        params={"device_id": device["id"], "sensor_type": "temperature"},
+    )
+    assert readings_response.status_code == 200
+    assert readings_response.json()[0]["id"] == reading["id"]
+    assert client.get("/api/alerts").status_code == 200
+
+
+def test_validation_duplicate_project_and_missing_references(client):
+    assert client.post("/api/projects", json={"name": " "}).status_code == 422
+
+    first = client.post("/api/projects", json={"name": "Unique project"})
+    duplicate = client.post("/api/projects", json={"name": "Unique project"})
+    assert first.status_code == 201
+    assert duplicate.status_code == 409
+
+    missing_project = client.post(
+        "/api/devices",
+        json={"project_id": 9999, "name": "Orphan", "device_type": "sensor"},
+    )
+    assert missing_project.status_code == 404
+
+    missing_device_reading = client.post(
+        "/api/sensors/readings",
+        json={"device_id": 9999, "sensor_type": "temperature", "value": 21, "unit": "°C"},
+    )
+    assert missing_device_reading.status_code == 404
+
+    non_finite_reading = client.post(
+        "/api/sensors/readings",
+        json={"device_id": 9999, "sensor_type": "temperature", "value": "NaN", "unit": "°C"},
+    )
+    assert non_finite_reading.status_code == 422
+
+
+def test_sensor_reading_broadcasts_to_websocket(client):
+    _, device = create_project_and_device(client)
+
+    with client.websocket_connect("/ws/sensors") as websocket:
+        response = client.post(
+            "/api/sensors/readings",
+            json={
+                "device_id": device["id"],
+                "sensor_type": "humidity",
+                "value": 48,
+                "unit": "%",
+            },
+        )
+        assert response.status_code == 201
+        event = websocket.receive_json()
+
+    assert event["type"] == "sensor_reading.created"
+    assert event["data"]["device_id"] == device["id"]
+    assert event["data"]["value"] == 48
+
+
+def test_development_seed_is_idempotent():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    application = create_app("sqlite:///:memory:", seed_data=True)
+    with TestClient(application) as seeded_client:
+        from app.services.seed import seed_database
+
+        seed_database(application.state.session_factory)
+        assert len(seeded_client.get("/api/projects").json()) == 1
+        assert len(seeded_client.get("/api/devices").json()) == 3
+        assert len(seeded_client.get("/api/sensors/readings").json()) == 4
+        assert len(seeded_client.get("/api/alerts").json()) == 2

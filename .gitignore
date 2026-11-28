@@ -27,6 +27,8 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+backend/data/
+backend/.tmp/
 
 # Build and generated output
 target/
@@ -40,3 +42,6 @@ out/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+.npm-cache/
+.vercel/
