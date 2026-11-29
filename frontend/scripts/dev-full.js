@@ -61,4 +61,4 @@ launch(
   ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8001', '--http', 'h11'],
   backendDirectory,
 )
-launch(process.execPath, process.execPath, [viteCli, '--bypass-lock'], frontendDirectory)
+launch(process.execPath, process.execPath, [viteCli, '--bypass-lock', '--port', '5173'], frontendDirectory)
