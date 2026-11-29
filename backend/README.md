@@ -17,12 +17,12 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8001
 ~~~
 
-The API listens at http://127.0.0.1:8000. Interactive API documentation is at /docs.
+The API listens at http://127.0.0.1:8001. Interactive API documentation is at /docs.
 
-To run the dashboard and backend together under one browser address, install the frontend dependencies, then run `npm run dev:full` from `frontend/`. Open http://127.0.0.1:9000; Vite proxies `/api` and `/ws` to this API service.
+To run the dashboard and backend together under one browser address, install the frontend dependencies, then run `npm run dev:full` from `frontend/`. Open http://127.0.0.1:9000; Vite proxies `/api` and `/ws` to this API service on port 8001.
 
 ## Endpoints
 

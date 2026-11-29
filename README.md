@@ -129,10 +129,10 @@ cd backend
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8001
 ~~~
 
-The API is at http://127.0.0.1:8000, interactive docs at http://127.0.0.1:8000/docs, and health check at http://127.0.0.1:8000/api/health. See [backend setup and API notes](backend/README.md) for configuration, endpoints, and tests. The Phase 1 frontend remains on simulated data until a separate integration phase.
+The API is at http://127.0.0.1:8001, interactive docs at http://127.0.0.1:8001/docs, and health check at http://127.0.0.1:8001/api/health. See [backend setup and API notes](backend/README.md) for configuration, endpoints, and tests. The dashboard telemetry remains simulated while registry data uses the API.
 
 ### Run the dashboard and backend together
 
@@ -143,7 +143,7 @@ cd frontend
 npm run dev:full
 ~~~
 
-Open http://127.0.0.1:9000. Vite serves the dashboard there and forwards `/api` and `/ws` requests to the FastAPI service on port 8000, so the browser uses one local address. Stop both services with Ctrl+C. The dashboard itself still displays Phase 1 simulated readings until frontend API integration is implemented.
+Open http://127.0.0.1:9000. Vite serves the dashboard there and forwards `/api` and `/ws` requests to the FastAPI service on port 8001, so the browser uses one local address. Stop both services with Ctrl+C. Dashboard charts and controls remain simulated.
 
 ### Frontend production build
 
