@@ -1,0 +1,10 @@
+{
+  "name": "nexlab-iot-command-center",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:full": "npm --prefix frontend run dev:full",
+    "build": "npm --prefix frontend run build"
+  }
+}
