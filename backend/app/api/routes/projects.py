@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Project
 from app.schemas import ProjectCreate, ProjectRead, ProjectUpdate
+from app.services.activity import record_activity
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -26,6 +27,8 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)) -> Pro
     project = Project(name=payload.name, description=payload.description)
     db.add(project)
     try:
+        db.flush()
+        record_activity(db, "project.created", f"Project {project.name} was created.", project_id=project.id)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -52,6 +55,8 @@ def update_project(project_id: int, payload: ProjectUpdate, db: Session = Depend
     for field, value in changes.items():
         setattr(project, field, value)
     try:
+        if changes:
+            record_activity(db, "project.edited", f"Project {project.name} details were updated.", project_id=project.id)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -66,6 +71,7 @@ def delete_project(project_id: int, db: Session = Depends(get_db)) -> Response:
     project = db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found.")
+    record_activity(db, "project.deleted", f"Project {project.name} was deleted; associated devices were kept.", project_id=project.id)
     for device in project.devices:
         device.project_id = None
     db.delete(project)

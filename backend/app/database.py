@@ -46,6 +46,12 @@ def upgrade_existing_schema(engine) -> None:
                 if name not in existing:
                     connection.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {definition}"))
         inspector = inspect(connection)
+        if inspector.has_table("sensor_readings"):
+            connection.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_sensor_device_time "
+                "ON sensor_readings (device_id, recorded_at)"
+            ))
+        inspector = inspect(connection)
         if inspector.has_table("device_credentials"):
             existing = {column["name"] for column in inspector.get_columns("device_credentials")}
             for name, definition in _SQLITE_DEVICE_CREDENTIAL_COLUMNS.items():
