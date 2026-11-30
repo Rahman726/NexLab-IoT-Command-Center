@@ -43,6 +43,8 @@ Environment variable settings (set them in the same PowerShell window used to st
 
 You may copy `backend/.env.example` to `backend/.env` and edit that local file instead. The backend loads `backend/.env` automatically; it is ignored by Git. Keep real broker credentials out of the example file and source control.
 
+Every concurrently running backend subscriber must use a distinct `MQTT_CLIENT_ID`. Brokers disconnect an existing client when a second connection reuses the same ID.
+
 Example using the loopback Mosquitto container:
 
 ```powershell

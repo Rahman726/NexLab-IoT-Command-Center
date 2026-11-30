@@ -4,11 +4,11 @@ NexLab IoT Command Center is an IoT monitoring and device management platform in
 
 ## Current status
 
-The repository contains the Phase 1 dashboard, Phase 2 local API, Phase 3 universal device registry, Phase 2.5 API integration, and Phase 3.5 optional MQTT ingestion. MQTT connects to a broker only when enabled through environment variables. No physical hardware is required for development.
+The repository contains the Phase 1 dashboard, Phase 2 local API, Phase 3 universal device registry, Phase 2.5 API integration, Phase 3.5 optional MQTT ingestion, and Phase 4 activity history, analytics, and complete device details. MQTT connects to a broker only when enabled through environment variables. No physical hardware is required for development.
 
 Phase 2.5 connects dashboard device counts/status, latest sensor summaries, historical charts, registry records, and alerts to the FastAPI/SQLite API. The dashboard listens for new sensor readings on `/ws/sensors` and refreshes API snapshots periodically. Device registration is persisted through `POST /api/devices`. Phase 3.5 can ingest authenticated MQTT telemetry into SQLite; API and MQTT readings are labeled by source. Control-panel switches still change local preview state only; no hardware commands are sent. Empty API telemetry is shown as empty rather than generated sensor data.
 
-The management API also supports partial device and project updates, alert status changes, and reversible device archiving. Archived devices are excluded from the active registry by default; their device record, credentials, alerts, and telemetry remain stored and can be restored. MQTT telemetry updates the device's last-seen timestamp and marks telemetry-reporting devices online. The dashboard shows online/offline/unknown device counts, unresolved alerts, and API availability.
+The management API also supports partial device and project updates, alert status changes, and reversible device archiving. Archived devices are excluded from the active registry by default; their device record, credentials, alerts, and telemetry remain stored and can be restored. MQTT telemetry updates the device's last-seen timestamp and marks telemetry-reporting devices online. The dashboard shows online/offline/unknown device counts, unresolved alerts, API availability, and recent recorded events. Activity history is append-only SQLite data; the app does not fabricate events for earlier records. Advanced analytics uses stored readings and recorded connection transitions. Uptime is unavailable where no observed connection interval exists.
 
 ## Project goals
 
@@ -25,7 +25,7 @@ The management API also supports partial device and project updates, alert statu
 - Project descriptions and membership management through the API.
 - Alert acknowledgement and resolution through the API.
 - Live and historical telemetry views.
-- Threshold-based alerts and an event history.
+- Automatic threshold-based alert rules (planned; alerts are currently stored through the API).
 - Authenticated device commands for supported hardware.
 - Firmware version visibility and a future update workflow.
 - User access controls and audit-friendly activity records.
@@ -64,27 +64,21 @@ These platform features are planned; they are not connected to the Phase 1 simul
 
 ## Architecture overview
 
-See [Universal Device Integration Architecture](docs/DEVICE_INTEGRATION.md) for Phase 3 registry fields, adapter modes, message shape, APIs, and credential boundaries.
+See [Universal Device Integration Architecture](docs/DEVICE_INTEGRATION.md) for registry fields, adapter modes, message shape, MQTT boundaries, and credential handling. See [Phase 4 architecture](docs/PHASE4_ARCHITECTURE.md) for event recording, analytics definitions, and API filters.
 
 ~~~text
-IoT devices / ESP32 firmware
-          │ telemetry and status (MQTT)
+Registered device / MQTT simulator
+          │ authenticated telemetry
           ▼
-     MQTT broker
+     MQTT broker (optional)
           │
           ▼
- Device transports (future)
-          │
-          ▼
- Adapter interfaces ──────────────┐
- (validation only in Phase 3)       │
-                                   ▼
-                         FastAPI registry API ── SQLite
-                                   │
-                 ┌─────────────────┴──────────────────┐
-                 ▼                                    ▼
-       React device registry              React dashboard (API/MQTT data;
-                                                  preview-only controls)
+ FastAPI validation and ingestion ── SQLite
+          │ telemetry + activity       │
+          ├──────── WebSocket ──────────┤
+          ▼                             ▼
+React device registry, details,   Analytics and Activity
+dashboard, alerts                 History
 ~~~
 
 The local backend uses SQLite. MQTT ingestion is implemented as an optional local development transport. Other device transports and PostgreSQL remain future work. Adapter entries do not certify hardware compatibility. No vehicle movement or flight-control commands are included.
@@ -92,22 +86,22 @@ The local backend uses SQLite. MQTT ingestion is implemented as an optional loca
 ## Current implementation boundaries
 
 - Sample device records, sensor readings, and alerts are defined in the frontend source.
-- Temperature and humidity values update locally in the browser every few seconds.
+- Stored temperature and humidity charts update from backend readings; MQTT/API readings can arrive live over WebSocket.
 - Switches only update local UI state; they do not publish commands.
 - Frontend registry reads and creates device records through the backend API; dashboard charts read stored API/MQTT telemetry and switches remain local preview controls.
 - The backend stores development data in a local SQLite file and optionally seeds sample rows.
 - MQTT device credentials are provisioned with a local command, stored as hashes, and checked before messages are accepted. The local development API still has no user authentication/authorization and is not production-secure.
 - MQTT message source is stored as `mqtt`; readings submitted through the existing REST API are marked `api`. The interface shows broker connection state and each reading's source.
+- Activity events are created for supported API and MQTT lifecycle changes from the Phase 4 rollout onward. Earlier records are not backfilled with invented events.
+- Analytics is derived from SQLite sensor readings. Battery appears only if such readings exist. Uptime is computed only across recorded connection transitions; otherwise it is shown as unavailable, not zero.
+- Device Details shows the latest 50 filtered readings, latest sensor values, connection history, and related alerts. Battery or signal strength appears only when actual stored telemetry provides it.
+- Device commands are not implemented, so command-request/completion activity is not generated.
 - Sensitive metadata keys are rejected, and validation responses omit submitted values.
 
 ## Development roadmap
 
-1. Foundation and Phase 1 UI: complete the responsive frontend simulation.
-2. Phase 2 backend: add local API, SQLite models, sample seed data, validation, and WebSocket reading events.
-3. Universal device architecture: registry pages, extensible adapter interfaces, standard messages, and capability metadata.
-4. Frontend integration: connect telemetry views to authorized backend data behind clear loading and error states.
-5. MQTT transport: add optional broker ingestion and local Mosquitto simulation for registered-device telemetry.
-6. Hardening: add access control, production data storage, observability, TLS-backed broker setup, and deployment-specific security before real devices are connected.
+1. Foundation through Phase 4: responsive UI, SQLite API, universal registry, MQTT ingestion, live telemetry, activity history, analytics, and complete device details.
+2. Hardening: add access control, production data storage, observability, TLS-backed broker setup, and deployment-specific security before real devices are connected.
 
 ## Installation and local development
 
@@ -207,6 +201,15 @@ When importing the repository into Vercel, use:
 
 Vercel can detect the Vite build from the frontend package. No vercel.json is needed for this setup. Backend, database, MQTT, and device credentials are not part of this frontend deployment.
 
+## Phase 4 API additions
+
+- `GET /api/activity`: newest-first event history with event type, device, project, date, and pagination filters.
+- `GET /api/analytics/overview`: stored sensor aggregates and series, telemetry volume, recorded communication events, current registry status counts, and uptime from observed connection transitions.
+- `GET /api/devices/{device_id}/overview`: device/project and adapter information, latest sensor values, at most 50 date-filtered readings, related alerts, and connection history.
+- `POST /api/alerts`: creates a validated alert and records its generated event. Status changes use `PATCH /api/alerts/{alert_id}`.
+
+Phase 4 adds the `activity_events` table and indexed event queries. Startup uses additive SQLite operations and table creation; it does not clear or rewrite existing device, project, alert, or reading rows. See [Phase 4 architecture](docs/PHASE4_ARCHITECTURE.md) for event coverage and metric semantics.
+
 ## Repository layout
 
 ~~~text
@@ -216,7 +219,8 @@ NexLab-IoT-Command-Center/
 ├── LICENSE
 ├── docs/
 │   ├── PROJECT_OVERVIEW.md
-│   └── DEVICE_INTEGRATION.md
+│   ├── DEVICE_INTEGRATION.md
+│   └── PHASE4_ARCHITECTURE.md
 ├── frontend/
 │   ├── index.html
 │   ├── package.json

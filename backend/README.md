@@ -1,6 +1,6 @@
 # NexLab IoT Command Center API
 
-Phase 2 API, Phase 3 universal device registry, and Phase 3.5 optional MQTT telemetry subscriber built with FastAPI, SQLAlchemy, SQLite, Pydantic, WebSockets, and Paho MQTT.
+Phase 2 API, Phase 3 universal device registry, Phase 3.5 optional MQTT telemetry subscriber, and Phase 4 activity/analytics APIs built with FastAPI, SQLAlchemy, SQLite, Pydantic, WebSockets, and Paho MQTT.
 
 ## Requirements
 
@@ -29,16 +29,29 @@ To run the dashboard and backend together using the existing startup process, ru
 
 - GET /api/health
 - GET, POST /api/projects
-- GET, POST /api/devices
+- GET, POST, PATCH /api/devices
 - GET /api/devices/{device_id}
+- GET /api/devices/{device_id}/overview
 - GET /api/device-options
 - GET /api/adapters
 - GET, POST /api/sensors/readings
-- GET /api/alerts
+- GET, POST /api/alerts; PATCH /api/alerts/{alert_id}
+- GET /api/activity
+- GET /api/analytics/overview
 - WebSocket /ws/sensors
 - GET /api/mqtt/status
 
 New sensor readings sent to the REST endpoint are broadcast to connected WebSocket clients as a sensor_reading.created event.
+
+## Phase 4 activity and analytics
+
+`GET /api/activity` returns persistent, newest-first SQLite activity with `event_type`, `device_id`, `project_id`, `start`, `end`, `limit` (1–200), and `offset` filters. Events are appended for supported device/project changes, alert creation/status changes, telemetry ingestion, and MQTT/device connection transitions. Existing records are not backfilled with synthetic events; commands are not implemented.
+
+`GET /api/analytics/overview` uses actual sensor readings and recorded activity transitions. It accepts a date range, optional device/project IDs, and a bounded reading limit. Missing battery readings and unobserved uptime are represented as unavailable. The response's `truncated` flag indicates when the returned sensor series does not include every row in the filtered period.
+
+`GET /api/devices/{device_id}/overview` combines the device/project record, adapter status, latest available telemetry, up to 50 date-filtered readings, related alerts, and connection history. Readings retain their `api` or `mqtt` source. Credentials are not included.
+
+Phase 4 adds the `activity_events` table and query indexes using additive startup migration/table creation. See [Phase 4 architecture](../docs/PHASE4_ARCHITECTURE.md) for response semantics and limitations.
 
 ## Universal device registry
 
@@ -62,7 +75,7 @@ Sensitive-looking keys such as tokens, passwords, API keys, and private keys are
 
 ## Existing database migration
 
-On startup, existing SQLite tables receive additive columns for the Phase 3 registry, per-device credential purpose, and sensor reading source (`api` by default). Existing records and credential hashes are retained.
+On startup, existing SQLite tables receive additive columns for the Phase 3 registry, per-device credential purpose, and sensor reading source (`api` by default); Phase 4 creates its missing activity table and query indexes. Existing device, project, alert, telemetry, and credential rows are retained.
 
 ## Development data and configuration
 
@@ -80,6 +93,8 @@ Optional environment variables:
 - MQTT_TLS_ENABLED / MQTT_TLS_CA_CERTS: enable certificate-verified TLS and optionally provide a CA bundle path.
 
 See [MQTT development instructions](../docs/MQTT_DEVELOPMENT.md) for Mosquitto, topics, simulator, credential setup, and environment variables. These defaults are for local development. No real device hardware, MQTT commands, vehicle controls, or production security are included.
+
+If more than one backend subscriber uses the same broker at once, assign each a distinct `MQTT_CLIENT_ID`; an MQTT broker disconnects the older connection when another client presents the same ID.
 
 ## Tests
 

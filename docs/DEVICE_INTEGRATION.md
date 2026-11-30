@@ -10,7 +10,7 @@ Device → MQTT broker → Per-device credential check → Standard message vali
                                                      └─ Existing /ws/sensors broadcast
 ```
 
-The registry is usable now for recording device descriptions and linking each record to a project. Dashboard telemetry and controls remain Phase 1 simulation data.
+The registry stores device descriptions and project associations. Dashboard summaries, charts, alerts, and details read SQLite-backed API/MQTT data; the local control switches remain preview-only. Activity and advanced analytics behavior is documented in [Phase 4 architecture](PHASE4_ARCHITECTURE.md).
 
 ## Device record
 
@@ -76,7 +76,7 @@ See [MQTT local development guide](MQTT_DEVELOPMENT.md) for Mosquitto setup and 
 - `GET /api/adapters` for adapter descriptors
 - Phase 2 project, sensor-reading, alert, health, and WebSocket routes remain.
 
-The frontend Device Registry uses these APIs for listing, registration, and detail views. Device details include the latest 50 stored readings from `GET /api/sensors/readings?device_id={id}`. Vite proxies `/api` and `/ws` during local development; production hosting needs its own API routing configuration.
+The frontend Device Registry uses these APIs for listing, registration, and detail views. `GET /api/devices/{device_id}/overview` returns the latest sensor values, up to 50 filtered readings, related alerts, and recorded connection history. Vite proxies `/api` and `/ws` during local development; production hosting needs its own API routing configuration.
 
 ## Credential boundary
 

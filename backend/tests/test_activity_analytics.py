@@ -46,6 +46,27 @@ def test_activity_is_persistent_filtered_newest_first_and_paginated(client):
     assert client.get("/api/activity", params={"start": future, "end": "2020-01-01T00:00:00Z"}).status_code == 422
 
 
+def test_alert_create_and_status_changes_record_activity(client):
+    project, device = _device(client, "Alert activity sensor")
+    created = client.post("/api/alerts", json={
+        "device_id": device["id"], "title": "High temperature", "message": "Above the configured range.",
+        "severity": "warning",
+    })
+    assert created.status_code == 201
+    generated = client.get("/api/activity", params={
+        "event_type": "alert.generated", "project_id": project["id"],
+    }).json()["items"]
+    assert len(generated) == 1
+    assert generated[0]["device_id"] == device["id"]
+    assert generated[0]["severity"] == "warning"
+
+    updated = client.patch(f"/api/alerts/{created.json()['id']}", json={"status": "acknowledged"})
+    assert updated.status_code == 200
+    acknowledged = client.get("/api/activity", params={"event_type": "alert.acknowledged"}).json()["items"]
+    assert len(acknowledged) == 1
+    assert acknowledged[0]["device_id"] == device["id"]
+
+
 def test_activity_survives_application_restart(tmp_path):
     database = tmp_path / "persistent-activity.sqlite"
     url = f"sqlite:///{database.as_posix()}"

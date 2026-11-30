@@ -6,23 +6,23 @@ NexLab IoT Command Center is an IoT monitoring and device management platform in
 
 ## Implemented phases
 
-Phase 1 provides a responsive frontend simulation built with React, JavaScript, and Vite. It includes dashboard summaries, simulated environmental charts, sample device cards, local-only control switches, and sample alerts.
+Phase 1 provides a responsive frontend foundation built with React, JavaScript, and Vite. The dashboard control switches remain local-only; the current summary cards and telemetry charts use stored API/MQTT data.
 
-Phase 2 adds a local FastAPI/SQLite API. Phase 3 adds a project-associated universal device registry, adapter descriptors, capability/protocol choices, standardized message validation, and a responsive registry UI. The dashboard's sensor charts and switches remain a simulation; no hardware or external transport is connected.
+Phase 2 adds a local FastAPI/SQLite API. Phase 3 adds a project-associated universal device registry, adapter descriptors, capability/protocol choices, standardized message validation, and a responsive registry UI. Phase 3.5 adds optional authenticated MQTT telemetry ingestion, SQLite persistence, and WebSocket broadcasts. Phase 4 adds persistent activity, actual-data analytics, complete device details, and dashboard activity links. No physical hardware has been certified.
 
 ## Intended components
 
 ### Frontend (frontend/)
 
-React/Vite web interface for simulated telemetry plus an API-backed Device Registry, Add Device form, and Device Details view.
+React/Vite web interface for API-backed dashboard summaries, telemetry, alerts, registry, Activity History, Analytics, and Device Details, with preview-only local control switches.
 
 ### Backend (backend/)
 
-Implemented local API with FastAPI, Pydantic schemas, SQLAlchemy models, SQLite persistence, an additive Phase 3 device-table migration, development seed data, project/device/reading/alert REST routes, adapter/options catalogs, and WebSocket broadcasts for sensor readings. The registry UI calls project and device endpoints; dashboard charts still use local demo data.
+Implemented local API with FastAPI, Pydantic schemas, SQLAlchemy models, SQLite persistence, additive migrations, development seed data, project/device/reading/alert/activity/analytics routes, adapter/options catalogs, optional authenticated MQTT ingestion, and WebSocket broadcasts for stored readings.
 
 ### Adapter architecture (backend/app/adapters/)
 
-Board-family interfaces cover ESP32, Raspberry Pi, Arduino, STM32, robotics, vehicles, and custom adapters. Protocol entries cover MQTT, HTTP/REST, WebSocket, Bluetooth Classic, BLE, and serial. Adapters validate a common message shape; catalog entries are marked `interface_only` or `simulated`, and no external transport is started.
+Board-family interfaces cover ESP32, Raspberry Pi, Arduino, STM32, robotics, vehicles, and custom adapters. Protocol entries cover MQTT, HTTP/REST, WebSocket, Bluetooth Classic, BLE, and serial. The optional MQTT ingestion service is operational for registered devices with per-device credentials; other catalog entries remain `interface_only` or `simulated` and do not certify hardware compatibility.
 
 See [DEVICE_INTEGRATION.md](DEVICE_INTEGRATION.md) for the message contract, adapter catalog boundary, and security details.
 
@@ -42,7 +42,7 @@ Architecture notes, API and message contracts, setup guidance, and operational d
 4. The frontend reads authorized data through the backend API.
 5. A user action is validated by the backend before any supported device command is sent through the broker.
 
-The current backend accepts local REST requests, serves registry records and adapter metadata, and broadcasts sensor-reading events. Device transports and firmware ingestion remain future work.
+The current backend accepts local REST requests, serves registry records and adapter metadata, and broadcasts saved sensor readings. When enabled, the MQTT service validates registered device identity, persists accepted telemetry, and broadcasts readings. Physical firmware and transports other than MQTT remain future work.
 
 ## Technology direction
 
@@ -51,21 +51,26 @@ The current backend accepts local REST requests, serves registry records and ada
 - Phase 2 local storage: SQLite.
 - Phase 3 device categories, protocols, and capabilities use validated domain enums and JSON fields.
 - Adapter interfaces normalize a shared device-message contract.
-- Future device messaging: MQTT.
+- Optional local development device messaging: MQTT.
 - Future production data storage: PostgreSQL; time-series needs remain to be evaluated.
 - Firmware: ESP32-compatible C++ with PlatformIO or Arduino tooling.
 - Local development: Docker Compose for future supporting services.
 
 ## Current implementation boundaries
 
-- Sample device records, sensor readings, and alerts are defined in frontend source.
-- Temperature and humidity values change locally in the browser every few seconds.
+- Development sample device records, sensor readings, and alerts are seeded by the backend when its SQLite database is empty.
+- Stored temperature and humidity readings do not change in the browser; new sensor updates come from API/MQTT messages over WebSocket.
 - Switches change only local UI state and do not send commands.
-- Dashboard sensor charts/controls remain local simulation; the device registry uses the local API.
-- The local API persists demo/request data in SQLite and has no active device transport, credential provisioning, API authentication, or authorization.
-- Credential primitives generate high-entropy secrets and store only hashes, but are not exposed by the API. Credentials never appear in device response schemas.
+- Dashboard sensor charts, summaries, Activity History, Analytics, and Device Details use the local API; only explicitly labeled control switches are preview controls.
+- The local API persists development seed and request data in SQLite and has no user API authentication or authorization.
+- MQTT device credentials are provisioned through a local command, stored only as hashes, and never returned in device response schemas.
+- Historical activity only covers events recorded since Phase 4; communication history is not reconstructed from older readings. Uptime needs observed connection transitions and is otherwise unavailable.
 - Protocol and board-family catalog entries do not guarantee compatibility or create a live connection.
 - The backend is a development foundation, not production-ready security.
+
+## Phase 4 activity, analytics, and details
+
+Activity events are append-only SQLite rows created alongside supported API/MQTT changes. `GET /api/activity` supports event type, device/project, date, and pagination filters. Old rows are not backfilled. `GET /api/analytics/overview` aggregates actual readings and observed connection transitions; missing battery data and unobserved uptime are unavailable, not zero. `GET /api/devices/{device_id}/overview` supplies latest telemetry, up to 50 filtered readings, related alerts, and connection history. See [PHASE4_ARCHITECTURE.md](PHASE4_ARCHITECTURE.md).
 
 ## Registry API
 
@@ -75,7 +80,7 @@ The current backend accepts local REST requests, serves registry records and ada
 - `GET /api/adapters`
 - Existing Phase 2 project, sensor-reading, alert, health, and WebSocket endpoints remain available.
 
-The common `DeviceMessage` schema contains device/project IDs, timestamp, message type, telemetry, status, and metadata. It is currently used by adapter validation interfaces; there is no authenticated device-ingestion endpoint yet.
+The common `DeviceMessage` schema contains device/project IDs, timestamp, message type, telemetry, status, and metadata. The MQTT subscriber validates this message with a per-device credential; there is no REST device-ingestion endpoint.
 
 ## Backend local setup
 

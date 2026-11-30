@@ -23,6 +23,6 @@ export const EVENT_LABELS = {
   'mqtt.disconnected': 'MQTT broker disconnected', 'mqtt.connection_error': 'MQTT connection issue',
   'telemetry.received': 'Telemetry received', 'project.created': 'Project created',
   'project.edited': 'Project updated', 'project.deleted': 'Project deleted',
-  'alert.acknowledged': 'Alert acknowledged', 'alert.resolved': 'Alert resolved',
+  'alert.generated': 'Alert generated', 'alert.acknowledged': 'Alert acknowledged', 'alert.resolved': 'Alert resolved',
   'alert.reopened': 'Alert reopened',
 }

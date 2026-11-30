@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildActivityQuery, localDateBounds } from '../src/lib/activity.js'
+import { buildActivityQuery, EVENT_LABELS, localDateBounds } from '../src/lib/activity.js'
 import { buildAnalyticsQuery, metricFor } from '../src/lib/analytics.js'
 
 test('activity requests serialize event, device, project, date and pagination filters', () => {
@@ -29,4 +29,9 @@ test('analytics query uses requested range and filters without mock defaults', (
 test('missing sensor metrics remain unavailable rather than zero', () => {
   assert.equal(metricFor({}, (name) => name.includes('battery')), null)
   assert.equal(metricFor({ temperature: { average: 22 } }, (name) => name.includes('temperature')).average, 22)
+})
+
+test('activity filters include generated alerts and supported event labels', () => {
+  assert.equal(EVENT_LABELS['alert.generated'], 'Alert generated')
+  assert.equal(EVENT_LABELS['mqtt.connected'], 'MQTT broker connected')
 })
