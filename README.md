@@ -6,6 +6,8 @@ NexLab IoT Command Center is an IoT monitoring and device management platform in
 
 The repository contains the Phase 1 dashboard simulation, Phase 2 local API, and Phase 3 universal device registry. The registry UI uses the API for projects and device records; dashboard charts and controls remain simulated. Adapter catalogs and message validation are present, while hardware, MQTT, HTTP device transport, Bluetooth/BLE, and serial connections are not active.
 
+Phase 2.5 connects dashboard device counts/status, latest sensor summaries, historical charts, registry records, and alerts to the FastAPI/SQLite API. The dashboard listens for new sensor readings on `/ws/sensors` and refreshes API snapshots periodically. Device registration is persisted through `POST /api/devices`. Control-panel switches still change local preview state only; no real hardware commands are sent. Empty API telemetry is shown as empty rather than generated sensor data.
+
 ## Project goals
 
 - Provide a clear, centralized view of IoT device health and activity.

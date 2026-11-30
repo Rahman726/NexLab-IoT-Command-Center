@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { Bell, CalendarDays, ChevronDown, Menu, Search, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
 import Sidebar from './components/Sidebar.jsx'
@@ -7,47 +7,32 @@ import DeviceCard from './components/DeviceCard.jsx'
 import ControlPanel from './components/ControlPanel.jsx'
 import AlertsPanel from './components/AlertsPanel.jsx'
 import DeviceRegistry from './components/DeviceRegistry.jsx'
-import { createInitialReadings, initialAlerts, initialControls, initialDevices } from './data/mockData.js'
+import { initialControls } from './data/mockData.js'
+import { useDashboardData } from './lib/useDashboardData.js'
 
 const SensorChart = lazy(() => import('./components/SensorChart.jsx'))
 
-const vary = (value, min, max, precision = 1) =>
-  Number(Math.min(max, Math.max(min, value + (Math.random() - 0.5) * 0.8)).toFixed(precision))
-
 function App() {
-  const [devices, setDevices] = useState(initialDevices)
-  const [readings, setReadings] = useState(createInitialReadings)
+  const { devices: apiDevices, readings, latestByDevice, alerts: apiAlerts, loading, error, live } = useDashboardData()
+  const devices = apiDevices.map((device) => {
+    const reading = latestByDevice.get(device.id) || {}
+    return { ...device, type: device.category, online: device.status === 'online', signal: null, battery: null,
+      temperature: reading.temperature, humidity: reading.humidity, location: device.location || 'Location not set' }
+  })
   const [controls, setControls] = useState(initialControls)
   const [query, setQuery] = useState('')
   const [activeNav, setActiveNav] = useState('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
-  const onlineCount = devices.filter((device) => device.online).length
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setDevices((current) => current.map((device) => device.online
-        ? { ...device, temperature: vary(device.temperature, 18, 32), humidity: vary(device.humidity, 25, 78) }
-        : device))
-      setReadings((current) => {
-        const last = current[current.length - 1]
-        return [...current.slice(1), {
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          temperature: vary(last.temperature, 18, 31),
-          humidity: vary(last.humidity, 25, 76),
-        }]
-      })
-    }, 4000)
-    return () => window.clearInterval(timer)
-  }, [])
+  const onlineCount = apiDevices.filter((device) => device.status === 'online').length
 
   const averages = useMemo(() => {
-    const online = devices.filter((device) => device.online)
-    const count = online.length || 1
+    const temperature = readings.filter((reading) => reading.temperature !== undefined).map((reading) => reading.temperature)
+    const humidity = readings.filter((reading) => reading.humidity !== undefined).map((reading) => reading.humidity)
     return {
-      temperature: online.reduce((sum, device) => sum + device.temperature, 0) / count,
-      humidity: online.reduce((sum, device) => sum + device.humidity, 0) / count,
+      temperature: temperature.length ? temperature.at(-1) : null,
+      humidity: humidity.length ? humidity.at(-1) : null,
     }
-  }, [devices])
+  }, [readings])
   const visibleDevices = devices.filter((device) =>
     (device.name + ' ' + device.location).toLowerCase().includes(query.toLowerCase()))
   const navigate = (id) => { setActiveNav(id); setMobileOpen(false) }
@@ -74,24 +59,29 @@ function App() {
         <div className="content-wrap mx-auto w-full max-w-[1600px] px-4 pb-12 pt-7 sm:px-7 xl:px-10">
           <section id="dashboard" className="scroll-mt-24">
             <div className="hero-row mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-              <div><div className="eyebrow mb-2"><Sparkles size={13} /> SYSTEM OVERVIEW</div><h2 className="text-3xl font-semibold tracking-[-0.055em] text-white sm:text-[34px]">Your IoT environment, <span className="text-gradient">at a glance.</span></h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">Sensor values update automatically in this local simulation.</p></div>
+              <div><div className="eyebrow mb-2"><Sparkles size={13} /> SYSTEM OVERVIEW</div><h2 className="text-3xl font-semibold tracking-[-0.055em] text-white sm:text-[34px]">Your IoT environment, <span className="text-gradient">at a glance.</span></h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">Registry, telemetry and alerts load from the local API. Live readings arrive over WebSocket.</p></div>
               <div className="date-chip"><CalendarDays size={15} /><span>{new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span><span className="date-separator" /><Wifi size={14} className="text-cyan-300" /><span>All systems nominal</span></div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <MetricCard label="Total devices" value={String(devices.length)} unit="devices" change="Sample device inventory" icon="devices" tone="cyan" />
-              <MetricCard label="Online devices" value={String(onlineCount)} unit={'of ' + devices.length} change={Math.round((onlineCount / devices.length) * 100) + '% of preview devices online'} icon="online" tone="green" />
-              <MetricCard label="Average temperature" value={averages.temperature.toFixed(1)} unit="°C" change="Across active sensors" icon="temperature" tone="orange" />
-              <MetricCard label="Average humidity" value={averages.humidity.toFixed(0)} unit="%" change="Within target range" icon="humidity" tone="violet" />
+              <MetricCard label="Total devices" value={loading ? '—' : String(devices.length)} unit="devices" change="Database registry" icon="devices" tone="cyan" />
+              <MetricCard label="Online devices" value={loading ? '—' : String(onlineCount)} unit={'of ' + devices.length} change="Reported registry status" icon="online" tone="green" />
+              <MetricCard label="Latest temperature" value={averages.temperature == null ? '—' : averages.temperature.toFixed(1)} unit="°C" change="Latest stored telemetry" icon="temperature" tone="orange" />
+              <MetricCard label="Latest humidity" value={averages.humidity == null ? '—' : averages.humidity.toFixed(0)} unit="%" change="Latest stored telemetry" icon="humidity" tone="violet" />
             </div>
+            {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.04] p-3 text-xs text-rose-200">Backend data unavailable: {error}</p>}
           </section>
 
           <section id="analytics" className="mt-7 scroll-mt-24">
-            <div className="section-heading mb-4"><div><p className="eyebrow">ENVIRONMENTAL TELEMETRY</p><h3>Sensor analytics</h3></div><div className="live-label"><span className="pulse-dot" /> Updating every 4 sec</div></div>
+            <div className="section-heading mb-4"><div><p className="eyebrow">ENVIRONMENTAL TELEMETRY</p><h3>Sensor analytics</h3></div><div className="live-label"><span className="pulse-dot" /> {live ? 'WebSocket live' : 'Historical API data'}</div></div>
             <div className="grid gap-4 xl:grid-cols-2">
+              {loading && <div className="panel-card chart-card grid place-items-center text-xs text-slate-500">Loading readings from API…</div>}
+              {!loading && readings.length === 0 && <div className="panel-card chart-card grid place-items-center text-xs text-slate-500">No historical sensor readings yet.</div>}
+              {!loading && readings.length > 0 && <>
               <Suspense fallback={<div className="panel-card chart-card grid place-items-center text-xs text-slate-500">Loading simulated charts…</div>}>
-                <SensorChart title="Temperature" subtitle="Average ambient temperature" unit="°C" dataKey="temperature" data={readings} color="#43d9f5" gradientId="tempGradient" icon="temperature" />
-                <SensorChart title="Humidity" subtitle="Relative humidity levels" unit="%" dataKey="humidity" data={readings} color="#a98bff" gradientId="humidityGradient" icon="humidity" />
+                {readings.some((item) => item.temperature !== undefined) && <SensorChart title="Temperature" subtitle="Stored sensor readings" unit="°C" dataKey="temperature" data={readings} color="#43d9f5" gradientId="tempGradient" icon="temperature" />}
+                {readings.some((item) => item.humidity !== undefined) && <SensorChart title="Humidity" subtitle="Stored sensor readings" unit="%" dataKey="humidity" data={readings} color="#a98bff" gradientId="humidityGradient" icon="humidity" />}
               </Suspense>
+              </>}
             </div>
           </section>
 
@@ -99,13 +89,14 @@ function App() {
             <section id="devices" className="scroll-mt-24">
               <div className="section-heading mb-4"><div><p className="eyebrow">FLEET MANAGEMENT</p><h3>Devices <span className="count-badge">{visibleDevices.length}</span></h3></div><a href="#devices" onClick={() => navigate('devices')} className="text-link">View all <span>↗</span></a></div>
               <div className="grid gap-4 lg:grid-cols-2">
-                <AnimatePresence mode="popLayout">{visibleDevices.map((device, index) => <DeviceCard key={device.id} device={device} index={index} />)}</AnimatePresence>
+                {loading && <div className="empty-state">Loading database devices…</div>}
+                {!loading && <AnimatePresence mode="popLayout">{visibleDevices.map((device, index) => <DeviceCard key={device.id} device={device} index={index} />)}</AnimatePresence>}
                 {visibleDevices.length === 0 && <div className="empty-state">No devices match “{query}”. Try another search.</div>}
               </div>
             </section>
             <div className="grid items-start gap-7 sm:grid-cols-2 2xl:grid-cols-1">
               <section id="settings" className="scroll-mt-24"><ControlPanel controls={controls} onToggle={toggleControl} /></section>
-              <section id="alerts" className="scroll-mt-24"><AlertsPanel alerts={initialAlerts} /></section>
+              <section id="alerts" className="scroll-mt-24"><AlertsPanel alerts={apiAlerts} loading={loading} error={error} /></section>
             </div>
           </div>
           <DeviceRegistry />

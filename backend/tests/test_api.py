@@ -105,6 +105,42 @@ def test_sensor_reading_broadcasts_to_websocket(client):
     assert event["data"]["value"] == 48
 
 
+def test_frontend_contract_registry_persistence_and_alert_shapes(client):
+    project_response = client.post("/api/projects", json={"name": "Frontend contract lab"})
+    assert project_response.status_code == 201
+    project_id = project_response.json()["id"]
+    options = client.get("/api/device-options")
+    assert options.status_code == 200
+    assert {"categories", "protocols", "statuses", "capabilities"} <= options.json().keys()
+
+    created = client.post("/api/devices", json={
+        "project_id": project_id,
+        "name": "Contract temperature sensor",
+        "device_type": "sensor",
+        "category": "esp32",
+        "connection_protocol": "http_rest",
+        "status": "online",
+        "capabilities": ["temperature_sensor"],
+    })
+    assert created.status_code == 201
+    device_id = created.json()["id"]
+    assert any(row["id"] == device_id for row in client.get("/api/devices").json())
+    detail = client.get(f"/api/devices/{device_id}")
+    assert detail.status_code == 200
+    assert detail.json()["project"]["id"] == project_id
+    assert detail.json()["capabilities"] == ["temperature_sensor"]
+
+    reading = client.post("/api/sensors/readings", json={
+        "device_id": device_id, "sensor_type": "temperature", "value": 22.4, "unit": "°C",
+    })
+    assert reading.status_code == 201
+    assert any(row["id"] == reading.json()["id"] for row in client.get("/api/sensors/readings?limit=200").json())
+    alerts = client.get("/api/alerts?limit=100")
+    assert alerts.status_code == 200
+    if alerts.json():
+        assert {"id", "title", "message", "severity", "status", "created_at"} <= alerts.json()[0].keys()
+
+
 def test_development_seed_is_idempotent():
     from fastapi.testclient import TestClient
 

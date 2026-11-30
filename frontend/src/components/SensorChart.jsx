@@ -8,7 +8,7 @@ function ChartTooltip({ active, payload, label, unit }) {
 
 function SensorChart({ title, subtitle, unit, dataKey, data, color, gradientId, icon }) {
   const Icon = icon === 'temperature' ? Thermometer : Droplets
-  const latest = data[data.length - 1]?.[dataKey]
+  const latest = [...data].reverse().find((item) => item[dataKey] !== undefined)?.[dataKey]
   return (
     <article className="panel-card chart-card">
       <div className="mb-1 flex items-start justify-between">
@@ -16,7 +16,7 @@ function SensorChart({ title, subtitle, unit, dataKey, data, color, gradientId, 
         <span className="icon-button subtle" aria-hidden="true"><span className="text-[16px] leading-none">···</span></span>
       </div>
       <div className="chart-current"><span className="text-[28px] font-semibold tracking-[-0.05em] text-white">{latest}</span><span className="mb-1 text-sm text-slate-500">{unit}</span><span className="ml-auto inline-flex items-center gap-1 text-[10px] text-emerald-300"><span className="pulse-dot" /> live</span></div>
-      <div className="chart-wrap" role="img" aria-label={title + ' readings trend, simulated'}>
+      <div className="chart-wrap" role="img" aria-label={title + ' readings trend from backend history'}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
             <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.26} /><stop offset="96%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
@@ -28,7 +28,7 @@ function SensorChart({ title, subtitle, unit, dataKey, data, color, gradientId, 
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-600"><span>9:00 AM</span><span>Simulated · past 12 hours</span><span>Now</span></div>
+      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-600"><span>Oldest</span><span>Backend stored readings</span><span>Latest</span></div>
     </article>
   )
 }

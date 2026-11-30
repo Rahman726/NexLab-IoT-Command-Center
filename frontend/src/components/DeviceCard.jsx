@@ -13,12 +13,12 @@ function DeviceCard({ device, index }) {
       </div>
       <div className="mt-4 flex items-center justify-between border-y border-white/[0.055] py-3">
         <span className={'status-pill ' + (device.online ? 'status-online' : 'status-offline')}>{device.online ? <Wifi size={12} /> : <WifiOff size={12} />}{device.online ? 'Online' : 'Offline'}</span>
-        <span className="flex items-center gap-1.5 text-[10px] text-slate-500"><Signal size={13} className={device.online ? 'text-emerald-400' : 'text-slate-700'} />{device.online ? device.signal + '% signal' : 'No signal'}</span>
+        <span className="flex items-center gap-1.5 text-[10px] text-slate-500"><Signal size={13} className={device.online ? 'text-emerald-400' : 'text-slate-700'} />{device.online ? (device.signal == null ? 'Status reported' : device.signal + '% signal') : 'Offline'}</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
-        <div className="device-reading"><span><Thermometer size={13} />Temp</span><strong>{device.temperature.toFixed(1)}<small>°C</small></strong></div>
-        <div className="device-reading"><span><Droplets size={13} />Humidity</span><strong>{device.humidity.toFixed(0)}<small>%</small></strong></div>
-        <div className="device-reading"><span><BatteryMedium size={13} />Battery</span><strong>{device.battery}<small>%</small></strong></div>
+        <div className="device-reading"><span><Thermometer size={13} />Temp</span><strong>{device.temperature == null ? '—' : device.temperature.toFixed(1)}<small>{device.temperature == null ? '' : '°C'}</small></strong></div>
+        <div className="device-reading"><span><Droplets size={13} />Humidity</span><strong>{device.humidity == null ? '—' : device.humidity.toFixed(0)}<small>{device.humidity == null ? '' : '%'}</small></strong></div>
+        <div className="device-reading"><span><BatteryMedium size={13} />Battery</span><strong>{device.battery == null ? '—' : device.battery}<small>{device.battery == null ? '' : '%'}</small></strong></div>
       </div>
     </motion.article>
   )
