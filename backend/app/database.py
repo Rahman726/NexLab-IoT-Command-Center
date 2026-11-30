@@ -23,9 +23,13 @@ _SQLITE_DEVICE_CREDENTIAL_COLUMNS = {
     "purpose": "VARCHAR(32) NOT NULL DEFAULT 'mqtt_ingest'",
 }
 
+_SQLITE_SENSOR_READING_COLUMNS = {
+    "source": "VARCHAR(16) NOT NULL DEFAULT 'api'",
+}
+
 
 def upgrade_existing_schema(engine) -> None:
-    """Add Phase 3 device fields to an existing Phase 2 SQLite database."""
+    """Apply additive SQLite migrations while keeping existing records intact."""
     if engine.dialect.name != "sqlite":
         return
 
@@ -42,6 +46,12 @@ def upgrade_existing_schema(engine) -> None:
             for name, definition in _SQLITE_DEVICE_CREDENTIAL_COLUMNS.items():
                 if name not in existing:
                     connection.execute(text(f"ALTER TABLE device_credentials ADD COLUMN {name} {definition}"))
+        inspector = inspect(connection)
+        if inspector.has_table("sensor_readings"):
+            existing = {column["name"] for column in inspector.get_columns("sensor_readings")}
+            for name, definition in _SQLITE_SENSOR_READING_COLUMNS.items():
+                if name not in existing:
+                    connection.execute(text(f"ALTER TABLE sensor_readings ADD COLUMN {name} {definition}"))
 
 
 def create_database_engine(database_url: str):

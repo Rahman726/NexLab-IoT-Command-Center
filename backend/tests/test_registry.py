@@ -155,3 +155,42 @@ def test_phase_two_device_table_migrates_additively():
     assert migrated.metadata == "{}"
     assert migrated.capabilities == "[]"
     engine.dispose()
+
+
+def test_phase_three_point_five_schema_migration_preserves_readings_and_hashes():
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(text(
+            "CREATE TABLE devices (id INTEGER PRIMARY KEY, name VARCHAR(100) NOT NULL, "
+            "device_type VARCHAR(50) NOT NULL, status VARCHAR(16) NOT NULL, created_at DATETIME NOT NULL)"
+        ))
+        connection.execute(text(
+            "CREATE TABLE sensor_readings (id INTEGER PRIMARY KEY, device_id INTEGER NOT NULL, "
+            "sensor_type VARCHAR(50) NOT NULL, value FLOAT NOT NULL, unit VARCHAR(16) NOT NULL, recorded_at DATETIME NOT NULL)"
+        ))
+        connection.execute(text(
+            "CREATE TABLE device_credentials (id INTEGER PRIMARY KEY, device_id INTEGER NOT NULL, "
+            "credential_hash VARCHAR(64) NOT NULL, credential_prefix VARCHAR(12) NOT NULL, "
+            "created_at DATETIME NOT NULL, revoked_at DATETIME)"
+        ))
+        connection.execute(text(
+            "INSERT INTO devices VALUES (1, 'Existing sensor', 'sensor', 'online', CURRENT_TIMESTAMP)"
+        ))
+        connection.execute(text(
+            "INSERT INTO sensor_readings VALUES (7, 1, 'temperature', 21.5, '°C', CURRENT_TIMESTAMP)"
+        ))
+        connection.execute(text(
+            "INSERT INTO device_credentials VALUES (9, 1, 'hash-kept', 'prefix', CURRENT_TIMESTAMP, NULL)"
+        ))
+
+    upgrade_existing_schema(engine)
+    with engine.connect() as connection:
+        reading = connection.execute(text(
+            "SELECT id, value, source FROM sensor_readings WHERE id=7"
+        )).one()
+        credential = connection.execute(text(
+            "SELECT id, credential_hash, purpose FROM device_credentials WHERE id=9"
+        )).one()
+    assert (reading.id, reading.value, reading.source) == (7, 21.5, "api")
+    assert (credential.id, credential.credential_hash, credential.purpose) == (9, "hash-kept", "mqtt_ingest")
+    engine.dispose()

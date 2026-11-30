@@ -24,3 +24,4 @@ class SensorReadingRead(BaseModel):
     value: float
     unit: str
     recorded_at: datetime
+    source: str = "api"

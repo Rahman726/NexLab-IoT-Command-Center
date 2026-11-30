@@ -6,6 +6,7 @@ const toChartRows = (rows) => rows.slice().reverse().map((row) => ({
   sensor_type: row.sensor_type,
   value: row.value,
   device_id: row.device_id,
+  source: row.source || 'api',
 }))
 
 export function useDashboardData() {
@@ -51,6 +52,7 @@ export function useDashboardData() {
           sensor_type: row.sensor_type,
           value: row.value,
           device_id: row.device_id,
+          source: row.source || 'api',
         }].slice(-200))
       } catch { /* Ignore malformed events from non-reading clients. */ }
     }
@@ -76,6 +78,7 @@ export function useDashboardData() {
       const key = reading.sensor_type.toLowerCase().includes('temp') ? 'temperature'
         : reading.sensor_type.toLowerCase().includes('humid') ? 'humidity' : null
       if (key) item[key] = reading.value
+      if (key) item[`${key}_source`] = reading.source
       grouped.set(reading.time, item)
     }
     return [...grouped.values()].filter((item) => item.temperature !== undefined || item.humidity !== undefined)

@@ -33,3 +33,19 @@ test('API client reports backend validation errors without hiding the server mes
     await assert.rejects(apiRequest('/devices', { method: 'POST', body: '{}' }), /Field required/)
   } finally { globalThis.fetch = previousFetch }
 })
+
+test('MQTT connection status uses the same proxied API base', async () => {
+  const previousFetch = globalThis.fetch
+  let requestedUrl
+  globalThis.fetch = async (url) => {
+    requestedUrl = url
+    return new Response(JSON.stringify({ enabled: true, connected: true, state: 'connected' }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })
+  }
+  try {
+    const status = await apiRequest('/mqtt/status')
+    assert.equal(requestedUrl, '/api/mqtt/status')
+    assert.equal(status.connected, true)
+  } finally { globalThis.fetch = previousFetch }
+})

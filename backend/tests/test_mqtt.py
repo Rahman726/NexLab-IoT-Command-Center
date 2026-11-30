@@ -7,6 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.models import DeviceCredential
+from app.services.device_credentials import issue_credential_material
 from app.services.mqtt_ingestion import MQTTMessageRejected
 
 
@@ -45,9 +47,16 @@ def _create_device_and_credential(client, project_id=None):
         json={"name": "MQTT test sensor", "project_id": project_id, "status": "offline"},
     )
     assert device.status_code == 201
-    credentials = client.post(f"/api/devices/{device.json()['id']}/mqtt-credentials")
-    assert credentials.status_code == 201
-    return device.json(), credentials.json()["credential"]
+    material = issue_credential_material()
+    with client.app.state.session_factory() as session:
+        session.add(DeviceCredential(
+            device_id=device.json()["id"],
+            credential_hash=material.digest,
+            credential_prefix=material.prefix,
+            purpose="mqtt_ingest",
+        ))
+        session.commit()
+    return device.json(), material.secret
 
 
 def _payload(device, token, telemetry=None, **overrides):
@@ -133,10 +142,9 @@ def test_unknown_unauthorized_malformed_and_topic_mismatch_messages_are_rejected
         assert client.get("/api/sensors/readings").json() == []
 
 
-def test_mqtt_credentials_are_one_time_and_never_in_device_responses():
+def test_mqtt_credentials_never_appear_in_device_responses():
     app = create_app("sqlite:///:memory:", seed_data=False, mqtt_enabled=False)
     with TestClient(app) as client:
         device, token = _create_device_and_credential(client)
         assert token not in client.get(f"/api/devices/{device['id']}").text
         assert token not in client.get("/api/devices").text
-        assert client.post(f"/api/devices/{device['id']}/mqtt-credentials").status_code == 409

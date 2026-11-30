@@ -4,7 +4,7 @@ NexLab IoT Command Center is an IoT monitoring and device management platform in
 
 ## Current status
 
-The repository contains the Phase 1 dashboard simulation, Phase 2 local API, and Phase 3 universal device registry. The registry UI uses the API for projects and device records; dashboard charts and controls remain simulated. Adapter catalogs and message validation are present, while hardware, MQTT, HTTP device transport, Bluetooth/BLE, and serial connections are not active.
+The repository contains the Phase 1 dashboard, Phase 2 local API, Phase 3 universal device registry, Phase 2.5 API integration, and Phase 3.5 optional MQTT ingestion. MQTT connects to a broker only when enabled through environment variables. No physical hardware is required for development.
 
 Phase 2.5 connects dashboard device counts/status, latest sensor summaries, historical charts, registry records, and alerts to the FastAPI/SQLite API. The dashboard listens for new sensor readings on `/ws/sensors` and refreshes API snapshots periodically. Device registration is persisted through `POST /api/devices`. Control-panel switches still change local preview state only; no real hardware commands are sent. Empty API telemetry is shown as empty rather than generated sensor data.
 
@@ -43,16 +43,16 @@ These platform features are planned; they are not connected to the Phase 1 simul
 - SQLAlchemy ORM with SQLite for local development.
 - WebSocket broadcast for newly submitted sensor readings.
 
-### Phase 3 device architecture
+### Phase 3 and 3.5 device architecture
 
 - Universal device records associated with projects, with category, type, manufacturer/model, protocol, status, public metadata, and validated capabilities.
 - Modular board and protocol adapter interfaces with a shared device-message schema.
 - SQLite additive schema migration for existing Phase 2 device records.
-- Per-device credential hash storage primitives; credential provisioning and authenticated ingestion are not enabled.
+- Per-device MQTT credentials are generated locally and only their hashes are stored.
+- Optional Paho MQTT subscriber validates registered device identity and shared message schema, persists readings in SQLite, then uses the existing WebSocket fanout.
 
-### Planned future platform components
+### Future platform components
 
-- Device messaging: MQTT, using a broker such as Eclipse Mosquitto.
 - Production data storage: PostgreSQL; time-series storage options will be evaluated during design.
 - Firmware: ESP32-compatible C++ using PlatformIO or the Arduino ecosystem.
 - Local development: Docker Compose for supporting services when implementation begins.
@@ -81,7 +81,7 @@ IoT devices / ESP32 firmware
        React device registry              React dashboard (simulation)
 ~~~
 
-The local backend uses SQLite. Device transports, broker ingestion, and PostgreSQL are future architecture. Adapter entries describe extension points and schema validation only; they do not claim hardware compatibility or create connections. No vehicle movement or flight-control commands are included.
+The local backend uses SQLite. MQTT ingestion is implemented as an optional local development transport. Other device transports and PostgreSQL remain future work. Adapter entries do not certify hardware compatibility. No vehicle movement or flight-control commands are included.
 
 ## Current implementation boundaries
 
@@ -90,7 +90,8 @@ The local backend uses SQLite. Device transports, broker ingestion, and PostgreS
 - Switches only update local UI state; they do not publish commands.
 - Frontend registry reads and creates device records through the backend API; dashboard switches and charts remain local simulation.
 - The backend stores development data in a local SQLite file and optionally seeds sample rows.
-- Device credentials are represented by a hash-only storage model/service, but there is no credential provisioning endpoint, API authentication, authorization, MQTT integration, real device connection, or production security controls.
+- MQTT device credentials are provisioned with a local command, stored as hashes, and checked before messages are accepted. The local development API still has no user authentication/authorization and is not production-secure.
+- MQTT message source is stored as `mqtt`; readings submitted through the existing REST API are marked `api`. The interface shows broker connection state and each reading's source.
 - Sensitive metadata keys are rejected, and validation responses omit submitted values.
 
 ## Development roadmap
@@ -99,8 +100,8 @@ The local backend uses SQLite. Device transports, broker ingestion, and PostgreS
 2. Phase 2 backend: add local API, SQLite models, sample seed data, validation, and WebSocket reading events.
 3. Universal device architecture: registry pages, extensible adapter interfaces, standard messages, and capability metadata.
 4. Frontend integration: connect telemetry views to authorized backend data behind clear loading and error states.
-5. Device integration: define transport security and contracts before implementing specific hardware links.
-6. Hardening: add access control, production data storage, observability, and deployment-specific security before real devices are connected.
+5. MQTT transport: add optional broker ingestion and local Mosquitto simulation for registered-device telemetry.
+6. Hardening: add access control, production data storage, observability, TLS-backed broker setup, and deployment-specific security before real devices are connected.
 
 ## Installation and local development
 
@@ -136,16 +137,44 @@ uvicorn app.main:app --reload --port 8001
 
 The API is at http://127.0.0.1:8001, interactive docs at http://127.0.0.1:8001/docs, and health check at http://127.0.0.1:8001/api/health. See [backend setup and API notes](backend/README.md) for configuration, endpoints, and tests. The dashboard telemetry remains simulated while registry data uses the API.
 
-### Run the dashboard and backend together
+### Run the dashboard and backend together (existing startup command)
 
 After installing the frontend dependencies and setting up the backend virtual environment, run this from the repository root:
 
 ~~~powershell
 cd frontend
-npm run dev:full
+node scripts/dev-full.js
 ~~~
 
-Open http://127.0.0.1:9000. Vite serves the dashboard there and forwards `/api` and `/ws` requests to the FastAPI service on port 8001, so the browser uses one local address. Stop both services with Ctrl+C. Dashboard charts and controls remain simulated.
+Open http://127.0.0.1:5174. Vite forwards `/api` and `/ws` to FastAPI on port 8003. Stop both services with Ctrl+C. Dashboard control switches remain preview-only.
+
+### Optional MQTT / Eclipse Mosquitto development setup
+
+Install the backend dependency in the existing virtual environment, then start the local-only broker from the repository root:
+
+~~~powershell
+cd backend
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+cd ..
+docker compose -f docker-compose.mqtt.yml up -d
+~~~
+
+This sample Mosquitto listener is intentionally anonymous and bound to `127.0.0.1` for local simulation only. Do not connect real devices or expose it to a network. For a shared broker, configure broker accounts and TLS first.
+
+In the PowerShell window where the existing startup command will run, configure the backend MQTT client (broker username/password are optional for the local sample):
+
+~~~powershell
+$env:MQTT_ENABLED = "true"
+$env:MQTT_BROKER_HOST = "127.0.0.1"
+$env:MQTT_BROKER_PORT = "1883"
+$env:MQTT_USERNAME = ""
+$env:MQTT_PASSWORD = ""
+$env:MQTT_TLS_ENABLED = "false"
+cd frontend
+node scripts/dev-full.js
+~~~
+
+The backend starts without waiting for Mosquitto. Its MQTT state appears in the dashboard top bar and at `/api/mqtt/status`. Set `MQTT_TLS_ENABLED=true` and `MQTT_TLS_CA_CERTS` for a broker with a trusted TLS certificate. See [MQTT development guide](docs/MQTT_DEVELOPMENT.md) for device credentials and the publisher simulation.
 
 ### Frontend production build
 

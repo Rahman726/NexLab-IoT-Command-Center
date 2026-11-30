@@ -76,6 +76,7 @@ def _metric_readings(telemetry: dict, device_id: int, recorded_at) -> list[Senso
                 value=float(value),
                 unit=unit.strip(),
                 recorded_at=recorded_at,
+                source="mqtt",
             )
         )
     if not readings:
@@ -88,6 +89,8 @@ class MQTTIngestionService:
         self.session_factory = session_factory
 
     async def handle_message(self, topic: str, payload: bytes) -> bool:
+        if len(payload) > 65_536:
+            raise MQTTMessageRejected("MQTT message is too large.")
         match = _TOPIC.fullmatch(topic)
         if match is None:
             raise MQTTMessageRejected("Unsupported MQTT topic.")

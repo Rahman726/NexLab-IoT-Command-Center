@@ -66,10 +66,10 @@ def create_app(
     application = FastAPI(
         title="NexLab IoT Command Center API",
         description=(
-            "Local registry API with interface-only and simulated adapters. "
-            "No physical hardware transport or production authentication is enabled."
+            "Local registry API with optional authenticated MQTT telemetry ingestion. "
+            "Physical device compatibility and production security are not certified."
         ),
-        version="0.3.0",
+        version="0.3.5",
         lifespan=lifespan,
     )
     application.state.engine = engine
