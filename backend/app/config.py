@@ -3,7 +3,10 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(BACKEND_DIR / ".env")
 DEFAULT_DATABASE_PATH = BACKEND_DIR / "data" / "nexlab.db"
 DEFAULT_DATABASE_URL = "sqlite:///" + DEFAULT_DATABASE_PATH.as_posix()
 

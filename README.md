@@ -6,7 +6,7 @@ NexLab IoT Command Center is an IoT monitoring and device management platform in
 
 The repository contains the Phase 1 dashboard, Phase 2 local API, Phase 3 universal device registry, Phase 2.5 API integration, and Phase 3.5 optional MQTT ingestion. MQTT connects to a broker only when enabled through environment variables. No physical hardware is required for development.
 
-Phase 2.5 connects dashboard device counts/status, latest sensor summaries, historical charts, registry records, and alerts to the FastAPI/SQLite API. The dashboard listens for new sensor readings on `/ws/sensors` and refreshes API snapshots periodically. Device registration is persisted through `POST /api/devices`. Control-panel switches still change local preview state only; no real hardware commands are sent. Empty API telemetry is shown as empty rather than generated sensor data.
+Phase 2.5 connects dashboard device counts/status, latest sensor summaries, historical charts, registry records, and alerts to the FastAPI/SQLite API. The dashboard listens for new sensor readings on `/ws/sensors` and refreshes API snapshots periodically. Device registration is persisted through `POST /api/devices`. Phase 3.5 can ingest authenticated MQTT telemetry into SQLite; API and MQTT readings are labeled by source. Control-panel switches still change local preview state only; no hardware commands are sent. Empty API telemetry is shown as empty rather than generated sensor data.
 
 ## Project goals
 
@@ -78,7 +78,8 @@ IoT devices / ESP32 firmware
                                    │
                  ┌─────────────────┴──────────────────┐
                  ▼                                    ▼
-       React device registry              React dashboard (simulation)
+       React device registry              React dashboard (API/MQTT data;
+                                                  preview-only controls)
 ~~~
 
 The local backend uses SQLite. MQTT ingestion is implemented as an optional local development transport. Other device transports and PostgreSQL remain future work. Adapter entries do not certify hardware compatibility. No vehicle movement or flight-control commands are included.
@@ -88,7 +89,7 @@ The local backend uses SQLite. MQTT ingestion is implemented as an optional loca
 - Sample device records, sensor readings, and alerts are defined in the frontend source.
 - Temperature and humidity values update locally in the browser every few seconds.
 - Switches only update local UI state; they do not publish commands.
-- Frontend registry reads and creates device records through the backend API; dashboard switches and charts remain local simulation.
+- Frontend registry reads and creates device records through the backend API; dashboard charts read stored API/MQTT telemetry and switches remain local preview controls.
 - The backend stores development data in a local SQLite file and optionally seeds sample rows.
 - MQTT device credentials are provisioned with a local command, stored as hashes, and checked before messages are accepted. The local development API still has no user authentication/authorization and is not production-secure.
 - MQTT message source is stored as `mqtt`; readings submitted through the existing REST API are marked `api`. The interface shows broker connection state and each reading's source.

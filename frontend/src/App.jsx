@@ -52,7 +52,7 @@ function App() {
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <label className="search-box hidden md:flex"><Search size={16} className="shrink-0 text-slate-500" /><input aria-label="Search devices" placeholder="Search devices..." value={query} onChange={(event) => setQuery(event.target.value)} /><kbd>⌘ K</kbd></label>
-            <div className="simulation-pill"><span className="pulse-dot" /><span className="hidden sm:inline">Simulation</span><span className="sm:hidden">Demo</span></div>
+            <div className="simulation-pill" title="Control switches are local preview only"><span className="pulse-dot" /><span className="hidden sm:inline">Preview controls</span><span className="sm:hidden">Preview</span></div>
             <div className="simulation-pill" role="status" aria-live="polite" title="MQTT broker connection state">
               <span className={'pulse-dot ' + (mqtt?.connected ? '' : 'opacity-40')} />
               <span className="hidden sm:inline">{mqtt?.connected ? 'MQTT connected' : mqtt?.state === 'connecting' ? 'MQTT connecting' : mqtt?.state === 'error' ? 'MQTT error' : mqtt?.state === 'unavailable' ? 'MQTT unavailable' : 'MQTT disabled'}</span>

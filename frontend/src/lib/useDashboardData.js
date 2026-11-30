@@ -78,7 +78,12 @@ export function useDashboardData() {
       const key = reading.sensor_type.toLowerCase().includes('temp') ? 'temperature'
         : reading.sensor_type.toLowerCase().includes('humid') ? 'humidity' : null
       if (key) item[key] = reading.value
-      if (key) item[`${key}_source`] = reading.source
+      if (key) {
+        const sourceKey = `${key}_source`
+        item[sourceKey] = item[sourceKey] && item[sourceKey] !== reading.source
+          ? 'mixed'
+          : reading.source
+      }
       grouped.set(reading.time, item)
     }
     return [...grouped.values()].filter((item) => item.temperature !== undefined || item.humidity !== undefined)

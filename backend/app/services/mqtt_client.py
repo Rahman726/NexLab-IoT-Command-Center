@@ -4,7 +4,6 @@ import asyncio
 import logging
 import ssl
 from concurrent.futures import Future
-from threading import Lock
 
 from sqlalchemy.orm import sessionmaker
 
@@ -41,7 +40,6 @@ class MQTTClientService:
         self.state = "disabled" if not enabled else "disconnected"
         self._client = None
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._lock = Lock()
 
     def status(self) -> dict[str, str | bool | int]:
         return {
@@ -70,6 +68,7 @@ class MQTTClientService:
             client = factory()
             self._client = client
             client.on_connect = self._on_connect
+            client.on_connect_fail = self._on_connect_fail
             client.on_disconnect = self._on_disconnect
             client.on_message = self._on_message
             if self.username is not None:
@@ -110,6 +109,10 @@ class MQTTClientService:
         if self.enabled:
             self.state = "disconnected"
 
+    def _on_connect_fail(self, client, userdata) -> None:
+        self.state = "error"
+        logger.warning("MQTT broker connection failed; automatic reconnect remains enabled.")
+
     def _on_message(self, client, userdata, message) -> None:
         loop = self._loop
         if loop is None or loop.is_closed():
@@ -117,8 +120,7 @@ class MQTTClientService:
         future: Future = asyncio.run_coroutine_threadsafe(
             self.ingestion.handle_message(message.topic, message.payload), loop
         )
-        with self._lock:
-            future.add_done_callback(self._message_finished)
+        future.add_done_callback(self._message_finished)
 
     @staticmethod
     def _message_finished(future: Future) -> None:

@@ -34,7 +34,7 @@ function Sidebar({ activeNav, onNavigate, mobileOpen, onClose }) {
         <div className="upgrade-orb"><Activity size={16} /></div>
         <p className="text-[12px] font-semibold text-white">Simulation mode</p>
         <p className="mt-1 text-[11px] leading-5 text-slate-500">Dashboard readings come from the local API. Switches below remain preview-only.</p>
-        <span className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wide text-cyan-300"><span className="pulse-dot" /> API DATA · NO HARDWARE</span>
+        <span className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wide text-cyan-300"><span className="pulse-dot" /> API DATA · MQTT OPTIONAL</span>
       </div>
       <div className="sidebar-footer flex items-center justify-between border-t border-white/[0.06] px-2 pt-4 text-[10px] text-slate-600"><span>v0.3.0 · Phase 3</span><span>●●●</span></div>
     </aside>

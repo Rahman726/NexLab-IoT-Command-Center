@@ -132,7 +132,7 @@ function DeviceRegistry() {
 
       <div className="mt-8">
         <div className="mb-3 flex items-end justify-between gap-3"><div><p className="eyebrow">EXTENSION POINTS</p><h4 className="mt-1 text-lg font-semibold text-white">Adapter & protocol catalog</h4></div><span className="hidden text-[10px] text-slate-600 sm:block">Catalog only · no live transports</span></div>
-        <p className="mb-3 text-[11px] leading-5 text-slate-500">These entries describe message-validation interfaces. MQTT brokers, HTTP device requests, WebSocket hardware links, Bluetooth/BLE radios and serial ports are not connected.</p>
+        <p className="mb-3 text-[11px] leading-5 text-slate-500">Adapter entries describe message validation only. The optional backend MQTT telemetry subscriber is separate; HTTP device requests, Bluetooth/BLE radios and serial ports are not connected.</p>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{adapters.map((adapter) => <div key={adapter.id} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium text-slate-200">{adapter.name}</p><span className="rounded-full border border-violet-300/10 bg-violet-300/[0.04] px-2 py-1 text-[9px] uppercase tracking-wide text-violet-200">{adapter.mode.replaceAll('_', ' ')}</span></div><p className="mt-2 text-[10px] leading-4 text-slate-500">{adapter.description}</p></div>)}</div>
       </div>
 

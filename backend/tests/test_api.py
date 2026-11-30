@@ -47,6 +47,7 @@ def test_project_device_reading_and_alert_list_endpoints(client):
     )
     assert reading_response.status_code == 201
     reading = reading_response.json()
+    assert reading["source"] == "api"
 
     readings_response = client.get(
         "/api/sensors/readings",

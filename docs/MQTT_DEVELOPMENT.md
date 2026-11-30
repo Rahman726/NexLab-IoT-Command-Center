@@ -41,6 +41,8 @@ Environment variable settings (set them in the same PowerShell window used to st
 | `MQTT_TLS_ENABLED` | `false` | Enable certificate-verified TLS |
 | `MQTT_TLS_CA_CERTS` | empty | Optional CA bundle path for TLS verification |
 
+You may copy `backend/.env.example` to `backend/.env` and edit that local file instead. The backend loads `backend/.env` automatically; it is ignored by Git. Keep real broker credentials out of the example file and source control.
+
 Example using the loopback Mosquitto container:
 
 ```powershell

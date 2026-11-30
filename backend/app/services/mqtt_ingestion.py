@@ -18,13 +18,13 @@ from app.services.websocket_manager import sensor_connections
 
 _TOPIC = re.compile(r"^nexlab/devices/(?P<device_id>[1-9][0-9]*)/(?P<kind>telemetry|status)$")
 _UNIT_SUFFIXES = {
-    "_c": ("", "°C"),
-    "_f": ("", "°F"),
-    "_percent": ("", "%"),
-    "_pct": ("", "%"),
-    "_m": ("", "m"),
-    "_cm": ("", "cm"),
-    "_v": ("", "V"),
+    "_c": "°C",
+    "_f": "°F",
+    "_percent": "%",
+    "_pct": "%",
+    "_m": "m",
+    "_cm": "cm",
+    "_v": "V",
 }
 _BASE_UNITS = {
     "temperature": "°C",
@@ -50,7 +50,7 @@ def _metric_readings(telemetry: dict, device_id: int, recorded_at) -> list[Senso
             value = raw_value["value"]
             unit = raw_value["unit"]
         elif isinstance(raw_value, (int, float)) and not isinstance(raw_value, bool):
-            for suffix, (_, resolved_unit) in _UNIT_SUFFIXES.items():
+            for suffix, resolved_unit in _UNIT_SUFFIXES.items():
                 if sensor_type.endswith(suffix):
                     sensor_type = sensor_type[: -len(suffix)]
                     unit = resolved_unit

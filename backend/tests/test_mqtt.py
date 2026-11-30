@@ -98,6 +98,15 @@ def test_mqtt_client_starts_non_blocking_and_subscribes_to_device_topics():
     assert fake.stopped
 
 
+def test_real_mqtt_client_attempt_does_not_block_fastapi_when_broker_is_absent():
+    app = create_app("sqlite:///:memory:", seed_data=False, mqtt_enabled=True)
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+        status = client.get("/api/mqtt/status").json()
+        assert status["enabled"] is True
+        assert status["state"] in {"connecting", "error"}
+
+
 def test_valid_simulated_mqtt_telemetry_is_authenticated_persisted_and_broadcast(monkeypatch):
     app = create_app("sqlite:///:memory:", seed_data=False, mqtt_enabled=False)
     emitted = []
@@ -116,6 +125,7 @@ def test_valid_simulated_mqtt_telemetry_is_authenticated_persisted_and_broadcast
         assert accepted is True
         readings = client.get("/api/sensors/readings", params={"device_id": device["id"]}).json()
         assert {reading["sensor_type"] for reading in readings} == {"temperature", "humidity"}
+        assert {reading["source"] for reading in readings} == {"mqtt"}
         assert len(emitted) == 2
         assert all(event["type"] == "sensor_reading.created" for event in emitted)
         assert client.get(f"/api/devices/{device['id']}").json()["status"] == "online"
@@ -139,6 +149,9 @@ def test_unknown_unauthorized_malformed_and_topic_mismatch_messages_are_rejected
         asyncio.run(reject(f"nexlab/devices/{device['id']}/telemetry", mismatched))
         unknown = dict(device, id=987654)
         asyncio.run(reject("nexlab/devices/987654/telemetry", _payload(unknown, token)))
+        invalid_metric = _payload(device, token, telemetry={"temperature_c": float("nan")})
+        asyncio.run(reject(f"nexlab/devices/{device['id']}/telemetry", invalid_metric))
+        asyncio.run(reject(f"nexlab/devices/{device['id']}/telemetry", b" " * 65_537))
         assert client.get("/api/sensors/readings").json() == []
 
 
