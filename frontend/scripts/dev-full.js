@@ -58,7 +58,7 @@ process.once('SIGTERM', () => stop(0))
 launch(
   'FastAPI',
   backendPython,
-  ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8002', '--http', 'h11'],
+  ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8003', '--http', 'h11'],
   backendDirectory,
 )
-launch(process.execPath, process.execPath, [viteCli, '--configLoader', 'native', '--bypass-lock', '--port', '5173'], frontendDirectory)
+launch(process.execPath, process.execPath, [viteCli, '--configLoader', 'native', '--bypass-lock', '--port', '5174'], frontendDirectory)

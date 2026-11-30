@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --configLoader native --host 127.0.0.1 --port 5173 --strictPort --bypass-lock",
+    "dev": "vite --configLoader native --host 127.0.0.1 --port 5174 --strictPort --bypass-lock",
     "dev:full": "node scripts/dev-full.js",
     "build": "vite build --configLoader native",
     "test": "node --test tests/*.test.js",
