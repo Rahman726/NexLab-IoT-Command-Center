@@ -174,7 +174,7 @@ def test_phase_two_device_table_migrates_additively():
 
     upgrade_existing_schema(engine)
     column_names = {column["name"] for column in inspect(engine).get_columns("devices")}
-    assert {"category", "manufacturer", "model", "connection_protocol", "metadata", "capabilities"} <= column_names
+    assert {"category", "manufacturer", "model", "connection_protocol", "metadata", "capabilities", "last_seen_at", "archived_at"} <= column_names
     with engine.connect() as connection:
         migrated = connection.execute(text("SELECT category, connection_protocol, metadata, capabilities FROM devices WHERE id=1")).one()
     assert migrated.category == "custom"

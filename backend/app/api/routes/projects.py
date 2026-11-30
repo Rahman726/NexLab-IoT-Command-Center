@@ -43,6 +43,8 @@ def update_project(project_id: int, payload: ProjectUpdate, db: Session = Depend
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found.")
     changes = payload.model_dump(exclude_unset=True)
+    if "name" in changes and changes["name"] is None:
+        raise HTTPException(status_code=422, detail="Project name cannot be null.")
     if "name" in changes:
         duplicate_id = db.scalar(select(Project.id).where(Project.name == changes["name"], Project.id != project_id))
         if duplicate_id is not None:

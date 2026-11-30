@@ -71,6 +71,9 @@ def update_device(device_id: int, payload: DeviceUpdate, db: Session = Depends(g
         raise HTTPException(status_code=404, detail="Device not found.")
 
     changes = payload.model_dump(exclude_unset=True)
+    for field in ("name", "device_type", "category", "connection_protocol", "status", "metadata", "capabilities"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(status_code=422, detail=f"{field} cannot be null.")
     if "project_id" in changes and changes["project_id"] is not None:
         project_exists = db.scalar(select(Project.id).where(Project.id == changes["project_id"]))
         if project_exists is None:
