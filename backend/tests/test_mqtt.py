@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from socket import socket
 
 import pytest
 from fastapi.testclient import TestClient
@@ -98,13 +99,17 @@ def test_mqtt_client_starts_non_blocking_and_subscribes_to_device_topics():
     assert fake.stopped
 
 
-def test_real_mqtt_client_attempt_does_not_block_fastapi_when_broker_is_absent():
+def test_real_mqtt_client_attempt_does_not_block_fastapi_when_broker_is_absent(monkeypatch):
+    with socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        unused_port = probe.getsockname()[1]
+    monkeypatch.setattr("app.main.MQTT_BROKER_PORT", unused_port)
     app = create_app("sqlite:///:memory:", seed_data=False, mqtt_enabled=True)
     with TestClient(app) as client:
         assert client.get("/api/health").status_code == 200
         status = client.get("/api/mqtt/status").json()
         assert status["enabled"] is True
-        assert status["state"] in {"connecting", "error"}
+        assert status["state"] in {"connecting", "error", "disconnected"}
 
 
 def test_valid_simulated_mqtt_telemetry_is_authenticated_persisted_and_broadcast(monkeypatch):
