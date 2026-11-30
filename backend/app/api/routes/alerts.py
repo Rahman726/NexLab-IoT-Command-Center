@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Alert
 from app.schemas import AlertRead, AlertStatusUpdate
+from app.services.activity import record_activity
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -39,7 +40,12 @@ def update_alert_status(
     alert = db.get(Alert, alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail="Alert not found.")
+    old_status = alert.status
     alert.status = payload.status
+    if old_status != payload.status:
+        event_type = "alert.acknowledged" if payload.status == "acknowledged" else "alert.resolved" if payload.status == "resolved" else "alert.reopened"
+        record_activity(db, event_type, f"Alert {alert.title} was {payload.status}.",
+                        device_id=alert.device_id, severity=alert.severity, source="api")
     db.commit()
     db.refresh(alert)
     return alert

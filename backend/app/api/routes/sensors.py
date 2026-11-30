@@ -10,6 +10,7 @@ from app.database import get_db
 from app.models import Device, SensorReading
 from app.schemas import SensorReadingCreate, SensorReadingRead
 from app.services.websocket_manager import sensor_connections
+from app.services.activity import record_activity
 
 router = APIRouter(prefix="/sensors", tags=["sensors"])
 websocket_router = APIRouter(tags=["websockets"])
@@ -20,13 +21,21 @@ def list_sensor_readings(
     device_id: int | None = Query(default=None, gt=0),
     sensor_type: str | None = Query(default=None, min_length=1, max_length=50),
     limit: int = Query(default=100, ge=1, le=500),
+    start: datetime | None = None,
+    end: datetime | None = None,
     db: Session = Depends(get_db),
 ) -> list[SensorReading]:
+    if start and end and start > end:
+        raise HTTPException(status_code=422, detail="Start date must be before end date.")
     statement = select(SensorReading).order_by(SensorReading.recorded_at.desc()).limit(limit)
     if device_id is not None:
         statement = statement.where(SensorReading.device_id == device_id)
     if sensor_type is not None:
         statement = statement.where(SensorReading.sensor_type == sensor_type)
+    if start:
+        statement = statement.where(SensorReading.recorded_at >= start)
+    if end:
+        statement = statement.where(SensorReading.recorded_at <= end)
     return list(db.scalars(statement).all())
 
 
@@ -50,6 +59,9 @@ async def create_sensor_reading(
     device = db.get(Device, payload.device_id)
     device.last_seen_at = reading.recorded_at
     db.add(reading)
+    record_activity(db, "telemetry.received", f"{reading.sensor_type} telemetry received for {device.name}.",
+                    device_id=device.id, project_id=device.project_id, source=reading.source,
+                    created_at=reading.recorded_at)
     db.commit()
     db.refresh(reading)
 
