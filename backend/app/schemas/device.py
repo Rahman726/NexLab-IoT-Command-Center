@@ -71,6 +71,36 @@ class DeviceCreate(BaseModel):
         return value
 
 
+class DeviceUpdate(BaseModel):
+    """Partial device update. Omitted fields keep their persisted values."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    project_id: int | None = Field(default=None, gt=0)
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    device_type: str | None = Field(default=None, min_length=1, max_length=50)
+    category: DeviceCategory | None = None
+    manufacturer: str | None = Field(default=None, max_length=100)
+    model: str | None = Field(default=None, max_length=100)
+    connection_protocol: ConnectionProtocol | None = None
+    status: DeviceStatus | None = None
+    metadata: dict[str, Any] | None = None
+    capabilities: list[DeviceCapability] | None = Field(default=None, max_length=16)
+    location: str | None = Field(default=None, max_length=160)
+
+    @field_validator("metadata")
+    @classmethod
+    def metadata_has_no_secrets(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        return validate_public_metadata(value) if value is not None else value
+
+    @field_validator("capabilities")
+    @classmethod
+    def capabilities_are_unique(cls, value: list[DeviceCapability] | None) -> list[DeviceCapability] | None:
+        if value is not None and len(value) != len(set(value)):
+            raise ValueError("Capabilities must be unique.")
+        return value
+
+
 class ProjectSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -94,6 +124,8 @@ class DeviceRead(BaseModel):
     capabilities: list[DeviceCapability]
     location: str | None
     created_at: datetime
+    last_seen_at: datetime | None = None
+    archived_at: datetime | None = None
 
     @field_validator("metadata", mode="before")
     @classmethod

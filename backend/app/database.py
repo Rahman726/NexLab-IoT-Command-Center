@@ -27,6 +27,11 @@ _SQLITE_SENSOR_READING_COLUMNS = {
     "source": "VARCHAR(16) NOT NULL DEFAULT 'api'",
 }
 
+_SQLITE_DEVICE_LIFECYCLE_COLUMNS = {
+    "last_seen_at": "DATETIME",
+    "archived_at": "DATETIME",
+}
+
 
 def upgrade_existing_schema(engine) -> None:
     """Apply additive SQLite migrations while keeping existing records intact."""
@@ -52,6 +57,12 @@ def upgrade_existing_schema(engine) -> None:
             for name, definition in _SQLITE_SENSOR_READING_COLUMNS.items():
                 if name not in existing:
                     connection.execute(text(f"ALTER TABLE sensor_readings ADD COLUMN {name} {definition}"))
+        inspector = inspect(connection)
+        if inspector.has_table("devices"):
+            existing = {column["name"] for column in inspector.get_columns("devices")}
+            for name, definition in _SQLITE_DEVICE_LIFECYCLE_COLUMNS.items():
+                if name not in existing:
+                    connection.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {definition}"))
 
 
 def create_database_engine(database_url: str):
