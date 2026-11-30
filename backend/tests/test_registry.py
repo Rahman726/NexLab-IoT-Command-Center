@@ -48,6 +48,7 @@ def test_device_registration_details_options_and_adapter_catalog(client):
     assert {option["value"] for option in options["protocols"]} >= {
         "mqtt", "http_rest", "websocket", "bluetooth_classic", "ble", "serial", "custom"
     }
+    assert "other_sensor" in {option["value"] for option in options["capabilities"]}
     adapters = client.get("/api/adapters").json()
     assert any(adapter["id"] == "esp32" and adapter["mode"] == "interface_only" for adapter in adapters)
     assert any(adapter["id"] == "mqtt_generic" and adapter["mode"] == "simulated" for adapter in adapters)
@@ -80,6 +81,27 @@ def test_registry_rejects_secret_metadata_and_invalid_capabilities(client):
         },
     )
     assert duplicate_capability.status_code == 422
+
+
+def test_other_sensor_capability_is_offered_validated_and_persisted(client):
+    options_response = client.get("/api/device-options")
+    assert options_response.status_code == 200
+    other_sensor = next(
+        option for option in options_response.json()["capabilities"]
+        if option["value"] == "other_sensor"
+    )
+    assert other_sensor["label"] == "Other Sensor"
+
+    created = client.post(
+        "/api/devices",
+        json={"name": "Phase 3 Other Sensor Test", "capabilities": [other_sensor["value"]]},
+    )
+    assert created.status_code == 201
+    assert created.json()["capabilities"] == ["other_sensor"]
+
+    listed = client.get(f"/api/devices/{created.json()['id']}")
+    assert listed.status_code == 200
+    assert listed.json()["capabilities"] == ["other_sensor"]
 
 
 def test_registry_redacts_sensitive_keys_from_legacy_metadata(client):

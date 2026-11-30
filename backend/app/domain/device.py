@@ -40,6 +40,7 @@ class DeviceCapability(str, Enum):
     RELAY_CONTROLLER = "relay_controller"
     GPS = "gps"
     BATTERY_MONITOR = "battery_monitor"
+    OTHER_SENSOR = "other_sensor"
 
 
 class DeviceMessageType(str, Enum):

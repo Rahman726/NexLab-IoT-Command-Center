@@ -19,7 +19,7 @@ The registry is usable now for recording device descriptions and linking each re
 - `category`: ESP32, Raspberry Pi, Arduino, STM32, robotics, vehicle, or custom.
 - `manufacturer`, `model`, `connection_protocol`, and expanded `status`.
 - `metadata`: public JSON metadata. Credential-like keys (password, token, API key, secret, private key) are rejected on input and redacted from legacy records on output.
-- `capabilities`: a validated list of temperature/humidity/distance sensors, camera, motor/relay controller, GPS, and battery monitor.
+- `capabilities`: a validated list of temperature/humidity/distance sensors, camera, motor/relay controller, GPS, battery monitor, and `other_sensor` for additional compatible sensor types.
 - Existing `project_id` links the device to a project; it can be unassigned while being drafted.
 
 The SQLite startup migration only adds columns. It leaves current records in place and assigns neutral `custom`/`custom` defaults when the original row did not specify a category or protocol; it does not infer hardware.
@@ -61,7 +61,7 @@ Message types include telemetry, status, heartbeat, and event. Unknown top-level
 - `GET /api/adapters` for adapter descriptors
 - Phase 2 project, sensor-reading, alert, health, and WebSocket routes remain.
 
-The frontend Device Registry uses these APIs for listing, registration, and detail views. Vite proxies `/api` and `/ws` during local development; production hosting needs its own API routing configuration.
+The frontend Device Registry uses these APIs for listing, registration, and detail views. Device details include the latest 50 stored readings from `GET /api/sensors/readings?device_id={id}`. Vite proxies `/api` and `/ws` during local development; production hosting needs its own API routing configuration.
 
 ## Credential boundary
 

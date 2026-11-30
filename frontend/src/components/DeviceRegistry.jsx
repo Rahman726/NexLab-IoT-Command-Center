@@ -18,6 +18,9 @@ function DeviceRegistry() {
   const [selectedDevice, setSelectedDevice] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
+  const [detailReadings, setDetailReadings] = useState([])
+  const [readingsLoading, setReadingsLoading] = useState(false)
+  const [readingsError, setReadingsError] = useState('')
 
   async function loadRegistry() {
     setLoading(true)
@@ -62,13 +65,24 @@ function DeviceRegistry() {
     setSelectedId(deviceId)
     setSelectedDevice(null)
     setDetailError('')
+    setDetailReadings([])
+    setReadingsError('')
     setDetailLoading(true)
+    setReadingsLoading(true)
     try {
-      setSelectedDevice(await apiRequest(`/devices/${deviceId}`))
+      const [deviceResult, readingsResult] = await Promise.allSettled([
+        apiRequest(`/devices/${deviceId}`),
+        apiRequest(`/sensors/readings?device_id=${deviceId}&limit=50`),
+      ])
+      if (deviceResult.status === 'fulfilled') setSelectedDevice(deviceResult.value)
+      else setDetailError(deviceResult.reason.message || 'Device details load nahi huay.')
+      if (readingsResult.status === 'fulfilled') setDetailReadings(readingsResult.value)
+      else setReadingsError(readingsResult.reason.message || 'Telemetry history load nahi hui.')
     } catch (detailError) {
       setDetailError(detailError.message || 'Device details load nahi huay.')
     } finally {
       setDetailLoading(false)
+      setReadingsLoading(false)
     }
   }
 
@@ -76,7 +90,7 @@ function DeviceRegistry() {
   const projectNames = new Map(projects.map((project) => [project.id, project.name]))
 
   if (selectedId !== null) {
-    return <section id="registry" className="mt-10 scroll-mt-24"><DeviceDetailsPanel device={selectedDevice} loading={detailLoading} error={detailError} onClose={() => { setSelectedId(null); setSelectedDevice(null) }} /></section>
+    return <section id="registry" className="mt-10 scroll-mt-24"><DeviceDetailsPanel device={selectedDevice} loading={detailLoading} error={detailError} readings={detailReadings} readingsLoading={readingsLoading} readingsError={readingsError} onClose={() => { setSelectedId(null); setSelectedDevice(null) }} /></section>
   }
 
   return (
