@@ -7,6 +7,7 @@ from concurrent.futures import Future
 
 from sqlalchemy.orm import sessionmaker
 
+from app.services.activity import record_activity
 from app.services.mqtt_ingestion import MQTTIngestionService
 
 logger = logging.getLogger(__name__)
@@ -37,9 +38,19 @@ class MQTTClientService:
         self.tls_ca_certs = tls_ca_certs
         self.client_factory = client_factory
         self.ingestion = MQTTIngestionService(session_factory)
+        self.session_factory = session_factory
         self.state = "disabled" if not enabled else "disconnected"
         self._client = None
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._stopping = False
+
+    def _record_connection_event(self, event_type: str, description: str, severity: str | None = None) -> None:
+        try:
+            with self.session_factory() as session:
+                record_activity(session, event_type, description, source="mqtt", severity=severity)
+                session.commit()
+        except Exception as exc:
+            logger.warning("MQTT status event could not be stored (%s).", type(exc).__name__)
 
     def status(self) -> dict[str, str | bool | int]:
         return {
@@ -54,6 +65,7 @@ class MQTTClientService:
     async def start(self) -> None:
         if not self.enabled:
             return
+        self._stopping = False
         self._loop = asyncio.get_running_loop()
         try:
             factory = self.client_factory
@@ -86,6 +98,7 @@ class MQTTClientService:
             logger.warning("MQTT client could not start (%s).", type(exc).__name__)
 
     async def stop(self) -> None:
+        self._stopping = True
         client, self._client = self._client, None
         if client is not None:
             try:
@@ -99,18 +112,28 @@ class MQTTClientService:
         failure = getattr(reason_code, "is_failure", bool(reason_code))
         if failure:
             self.state = "error"
+            self._record_connection_event("mqtt.connection_error", "MQTT broker rejected the connection.", "warning")
             logger.warning("MQTT broker connection was rejected.")
             return
+        was_connected = self.state == "connected"
         self.state = "connected"
         client.subscribe("nexlab/devices/+/telemetry", qos=1)
         client.subscribe("nexlab/devices/+/status", qos=1)
+        if not was_connected:
+            self._record_connection_event("mqtt.connected", "MQTT broker connection established.")
 
     def _on_disconnect(self, client, userdata, disconnect_flags, reason_code=None, properties=None) -> None:
+        was_connected = self.state == "connected"
         if self.enabled:
             self.state = "disconnected"
+        if was_connected and not self._stopping:
+            self._record_connection_event("mqtt.disconnected", "MQTT broker connection was lost.", "warning")
 
     def _on_connect_fail(self, client, userdata) -> None:
+        first_failure = self.state != "error"
         self.state = "error"
+        if first_failure:
+            self._record_connection_event("mqtt.connection_error", "MQTT broker could not be reached.", "warning")
         logger.warning("MQTT broker connection failed; automatic reconnect remains enabled.")
 
     def _on_message(self, client, userdata, message) -> None:

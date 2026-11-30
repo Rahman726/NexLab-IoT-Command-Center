@@ -13,6 +13,7 @@ from app.domain.device import DeviceMessageType, DeviceStatus
 from app.models import Device, DeviceCredential, SensorReading
 from app.schemas.mqtt import MQTTIncomingEnvelope
 from app.schemas.sensor_reading import SensorReadingRead
+from app.services.activity import record_activity
 from app.services.device_credentials import verify_credential
 from app.services.websocket_manager import sensor_connections
 
@@ -129,6 +130,7 @@ class MQTTIngestionService:
                 raise MQTTMessageRejected("Device is not registered.")
             if message.project_id != device.project_id:
                 raise MQTTMessageRejected("Project association does not match.")
+            old_status = device.status
             credentials = session.scalars(
                 select(DeviceCredential).where(
                     DeviceCredential.device_id == topic_device_id,
@@ -148,6 +150,24 @@ class MQTTIngestionService:
                 device.status = message.status.value
             elif message.message_type in {DeviceMessageType.HEARTBEAT, DeviceMessageType.TELEMETRY}:
                 device.status = DeviceStatus.ONLINE.value
+            if old_status != device.status and device.status in {DeviceStatus.ONLINE.value, DeviceStatus.OFFLINE.value}:
+                connected = device.status == DeviceStatus.ONLINE.value
+                record_activity(
+                    session,
+                    "device.connected" if connected else "device.disconnected",
+                    f"Device {device.name} reported {'connected' if connected else 'disconnected'} status.",
+                    device_id=device.id,
+                    project_id=device.project_id,
+                    source="mqtt",
+                    severity=None if connected else "warning",
+                    created_at=timestamp,
+                )
+            if readings:
+                sensors = ", ".join(sorted({reading.sensor_type for reading in readings}))
+                record_activity(
+                    session, "telemetry.received", f"{sensors} telemetry received for {device.name}.",
+                    device_id=device.id, project_id=device.project_id, source="mqtt", created_at=timestamp,
+                )
             session.commit()
             for reading in readings:
                 session.refresh(reading)
