@@ -5,8 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Alert
-from app.schemas import AlertRead, AlertStatusUpdate
+from app.models import Alert, Device
+from app.schemas import AlertCreate, AlertRead, AlertStatusUpdate
 from app.services.activity import record_activity
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -29,6 +29,23 @@ def list_alerts(
     if status_filter is not None:
         statement = statement.where(Alert.status == status_filter)
     return list(db.scalars(statement).all())
+
+
+@router.post("", response_model=AlertRead, status_code=201)
+def create_alert(payload: AlertCreate, db: Session = Depends(get_db)) -> Alert:
+    device = db.get(Device, payload.device_id) if payload.device_id is not None else None
+    if payload.device_id is not None and device is None:
+        raise HTTPException(status_code=404, detail="Device not found.")
+    alert = Alert(device_id=payload.device_id, title=payload.title, message=payload.message,
+                  severity=payload.severity, status="open")
+    db.add(alert)
+    db.flush()
+    record_activity(db, "alert.generated", f"{alert.severity.title()} alert generated: {alert.title}.",
+                    device_id=alert.device_id, project_id=device.project_id if device else None,
+                    severity=alert.severity, source="api")
+    db.commit()
+    db.refresh(alert)
+    return alert
 
 
 @router.patch("/{alert_id}", response_model=AlertRead)

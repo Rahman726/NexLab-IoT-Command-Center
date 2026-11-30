@@ -2,17 +2,18 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.adapters import adapter_specs
-from app.models import ActivityEvent, Alert, Device, Project, SensorReading
+from app.models import ActivityEvent, Alert, Device, DeviceCredential, Project, SensorReading
 from app.schemas import (ActivityRead, AlertRead, DeviceCreate, DeviceDetailsRead, DeviceOverviewRead,
                          DeviceRead, DeviceUpdate, SensorReadingRead)
 from app.services.activity import record_activity
+from app.services.datetime_utils import as_utc
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -73,6 +74,7 @@ def get_device(device_id: int, db: Session = Depends(get_db)) -> Device:
 @router.get("/{device_id}/overview", response_model=DeviceOverviewRead)
 def get_device_overview(
     device_id: int,
+    request: Request,
     start: datetime | None = None,
     end: datetime | None = None,
     db: Session = Depends(get_db),
@@ -80,13 +82,31 @@ def get_device_overview(
     device = db.scalar(select(Device).options(selectinload(Device.project)).where(Device.id == device_id))
     if device is None:
         raise HTTPException(status_code=404, detail="Device not found.")
+    if start:
+        start = as_utc(start)
+    if end:
+        end = as_utc(end)
     if start and end and start > end:
         raise HTTPException(status_code=422, detail="Start date must be before end date.")
     spec_by_id = {spec.id: spec for spec in adapter_specs()}
-    adapter_id = "mqtt_generic" if device.connection_protocol == "mqtt" else device.category
-    spec = spec_by_id.get(adapter_id)
-    adapter = ({"id": spec.id, "name": spec.name, "mode": spec.mode, "description": spec.description}
-               if spec else {"id": adapter_id, "name": "No adapter catalog entry", "mode": "not_configured", "description": None})
+    if device.connection_protocol == "mqtt":
+        broker_status = request.app.state.mqtt_service.status()
+        has_credential = db.scalar(select(DeviceCredential.id).where(
+            DeviceCredential.device_id == device.id,
+            DeviceCredential.purpose == "mqtt_ingest",
+            DeviceCredential.revoked_at.is_(None),
+        ).limit(1)) is not None
+        adapter = {
+            "id": "mqtt_ingestion",
+            "name": "Authenticated MQTT telemetry subscriber",
+            "mode": "ready" if broker_status["connected"] and has_credential else "disconnected" if broker_status["enabled"] else "not_configured",
+            "description": "Broker ingestion is active only when configured and connected; this does not certify a particular physical board.",
+        }
+    else:
+        adapter_id = device.category
+        spec = spec_by_id.get(adapter_id)
+        adapter = ({"id": spec.id, "name": spec.name, "mode": spec.mode, "description": spec.description}
+                   if spec else {"id": adapter_id, "name": "No adapter catalog entry", "mode": "not_configured", "description": None})
 
     statement = select(SensorReading).where(SensorReading.device_id == device_id).order_by(
         SensorReading.recorded_at.desc(), SensorReading.id.desc())

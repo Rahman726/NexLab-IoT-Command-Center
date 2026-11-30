@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import ActivityEvent
 from app.schemas import ActivityPage
+from app.services.datetime_utils import as_utc
 
 router = APIRouter(prefix="/activity", tags=["activity"])
 
@@ -24,6 +25,10 @@ def list_activity(
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> dict:
+    if start:
+        start = as_utc(start)
+    if end:
+        end = as_utc(end)
     if start and end and start > end:
         raise HTTPException(status_code=422, detail="Start date must be before end date.")
     statement = select(ActivityEvent)

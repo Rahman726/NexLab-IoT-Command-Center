@@ -11,6 +11,7 @@ from app.models import Device, SensorReading
 from app.schemas import SensorReadingCreate, SensorReadingRead
 from app.services.websocket_manager import sensor_connections
 from app.services.activity import record_activity
+from app.services.datetime_utils import as_utc
 
 router = APIRouter(prefix="/sensors", tags=["sensors"])
 websocket_router = APIRouter(tags=["websockets"])
@@ -25,6 +26,10 @@ def list_sensor_readings(
     end: datetime | None = None,
     db: Session = Depends(get_db),
 ) -> list[SensorReading]:
+    if start:
+        start = as_utc(start)
+    if end:
+        end = as_utc(end)
     if start and end and start > end:
         raise HTTPException(status_code=422, detail="Start date must be before end date.")
     statement = select(SensorReading).order_by(SensorReading.recorded_at.desc()).limit(limit)
@@ -54,7 +59,7 @@ async def create_sensor_reading(
 
     reading = SensorReading(
         **payload.model_dump(exclude={"recorded_at"}),
-        recorded_at=payload.recorded_at or datetime.now(timezone.utc),
+        recorded_at=as_utc(payload.recorded_at) if payload.recorded_at else datetime.now(timezone.utc),
     )
     device = db.get(Device, payload.device_id)
     device.last_seen_at = reading.recorded_at

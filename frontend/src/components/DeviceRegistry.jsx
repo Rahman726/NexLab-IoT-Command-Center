@@ -3,6 +3,7 @@ import { Archive, Boxes, CirclePlus, CircuitBoard, Pencil, RefreshCw, RotateCcw,
 import AddDeviceForm from './AddDeviceForm.jsx'
 import DeviceDetailsPanel from './DeviceDetailsPanel.jsx'
 import { apiRequest } from '../lib/api.js'
+import { localDateBounds } from '../lib/activity.js'
 
 function DeviceRegistry() {
   const [devices, setDevices] = useState([])
@@ -23,6 +24,12 @@ function DeviceRegistry() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [detailReadings, setDetailReadings] = useState([])
+  const [detailLatest, setDetailLatest] = useState([])
+  const [detailAlerts, setDetailAlerts] = useState([])
+  const [detailConnections, setDetailConnections] = useState([])
+  const [detailAdapter, setDetailAdapter] = useState(null)
+  const [detailStart, setDetailStart] = useState('')
+  const [detailEnd, setDetailEnd] = useState('')
   const [readingsLoading, setReadingsLoading] = useState(false)
   const [readingsError, setReadingsError] = useState('')
 
@@ -99,23 +106,29 @@ function DeviceRegistry() {
     }
   }
 
-  async function showDetails(deviceId) {
+  async function showDetails(deviceId, start = '', end = '') {
     setSelectedId(deviceId)
     setSelectedDevice(null)
     setDetailError('')
     setDetailReadings([])
+    setDetailLatest([])
+    setDetailAlerts([])
+    setDetailConnections([])
+    setDetailAdapter(null)
+    setDetailStart(start)
+    setDetailEnd(end)
     setReadingsError('')
     setDetailLoading(true)
     setReadingsLoading(true)
     try {
-      const [deviceResult, readingsResult] = await Promise.allSettled([
-        apiRequest(`/devices/${deviceId}`),
-        apiRequest(`/sensors/readings?device_id=${deviceId}&limit=50`),
-      ])
-      if (deviceResult.status === 'fulfilled') setSelectedDevice(deviceResult.value)
-      else setDetailError(deviceResult.reason.message || 'Device details load nahi huay.')
-      if (readingsResult.status === 'fulfilled') setDetailReadings(readingsResult.value)
-      else setReadingsError(readingsResult.reason.message || 'Telemetry history load nahi hui.')
+      const params = new URLSearchParams(localDateBounds(start, end))
+      const overview = await apiRequest(`/devices/${deviceId}/overview${params.size ? `?${params}` : ''}`)
+      setSelectedDevice(overview.device)
+      setDetailAdapter(overview.adapter)
+      setDetailLatest(overview.latest_telemetry)
+      setDetailReadings(overview.readings)
+      setDetailAlerts(overview.alerts)
+      setDetailConnections(overview.connection_history)
     } catch (detailError) {
       setDetailError(detailError.message || 'Device details load nahi huay.')
     } finally {
@@ -133,7 +146,7 @@ function DeviceRegistry() {
   })
 
   if (selectedId !== null) {
-    return <section id="registry" className="mt-10 scroll-mt-24"><DeviceDetailsPanel device={selectedDevice} loading={detailLoading} error={detailError} readings={detailReadings} readingsLoading={readingsLoading} readingsError={readingsError} onClose={() => { setSelectedId(null); setSelectedDevice(null) }} /></section>
+    return <section id="registry" className="mt-10 scroll-mt-24"><DeviceDetailsPanel device={selectedDevice} adapter={detailAdapter} latestTelemetry={detailLatest} alerts={detailAlerts} connectionHistory={detailConnections} loading={detailLoading} error={detailError} readings={detailReadings} readingsLoading={readingsLoading} readingsError={readingsError} initialStart={detailStart} initialEnd={detailEnd} onFilter={(start, end) => showDetails(selectedId, start, end)} onClose={() => { setSelectedId(null); setSelectedDevice(null) }} /></section>
   }
 
   return (

@@ -1,6 +1,6 @@
 """Sensor reading API schemas."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,3 +25,8 @@ class SensorReadingRead(BaseModel):
     unit: str
     recorded_at: datetime
     source: str = "api"
+
+    @field_validator("recorded_at")
+    @classmethod
+    def recorded_at_is_utc(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)

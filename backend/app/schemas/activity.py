@@ -1,8 +1,8 @@
 """Activity history response contracts."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ActivityRead(BaseModel):
@@ -16,6 +16,11 @@ class ActivityRead(BaseModel):
     timestamp: datetime = Field(validation_alias="created_at")
     severity: str | None
     source: str
+
+    @field_validator("timestamp")
+    @classmethod
+    def timestamp_is_utc(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 class ActivityPage(BaseModel):

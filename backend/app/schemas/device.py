@@ -1,7 +1,7 @@
 """Device registry request and response schemas."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -126,6 +126,13 @@ class DeviceRead(BaseModel):
     created_at: datetime
     last_seen_at: datetime | None = None
     archived_at: datetime | None = None
+
+    @field_validator("created_at", "last_seen_at", "archived_at")
+    @classmethod
+    def timestamps_are_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
     @field_validator("metadata", mode="before")
     @classmethod

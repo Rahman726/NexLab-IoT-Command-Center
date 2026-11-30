@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { Bell, CalendarDays, ChevronDown, Menu, Search, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
+import { BarChart3, Bell, CalendarDays, ChevronDown, Menu, Search, ShieldCheck, Sparkles, Wifi } from 'lucide-react'
 import Sidebar from './components/Sidebar.jsx'
 import MetricCard from './components/MetricCard.jsx'
 import DeviceCard from './components/DeviceCard.jsx'
@@ -8,11 +8,13 @@ import ControlPanel from './components/ControlPanel.jsx'
 import AlertsPanel from './components/AlertsPanel.jsx'
 import DeviceRegistry from './components/DeviceRegistry.jsx'
 import ProjectManager from './components/ProjectManager.jsx'
+import ActivityHistory, { ActivityFeed } from './components/ActivityHistory.jsx'
 import { initialControls } from './data/mockData.js'
 import { useDashboardData } from './lib/useDashboardData.js'
 import { useMqttStatus } from './lib/useMqttStatus.js'
 
 const SensorChart = lazy(() => import('./components/SensorChart.jsx'))
+const AnalyticsPage = lazy(() => import('./components/AnalyticsPage.jsx'))
 
 function App() {
   const { devices: apiDevices, readings, latestByDevice, alerts: apiAlerts, loading, error, live, refresh } = useDashboardData()
@@ -86,13 +88,13 @@ function App() {
             {error && <p role="alert" className="mt-3 rounded-lg border border-rose-300/15 bg-rose-300/[0.04] p-3 text-xs text-rose-200">Backend data unavailable: {error}</p>}
           </section>
 
-          <section id="analytics" className="mt-7 scroll-mt-24">
+          <section id="dashboard-telemetry" className="mt-7 scroll-mt-24">
             <div className="section-heading mb-4"><div><p className="eyebrow">ENVIRONMENTAL TELEMETRY</p><h3>Sensor analytics</h3></div><div className="live-label"><span className="pulse-dot" /> {live ? 'WebSocket live' : 'Historical API data'}</div></div>
             <div className="grid gap-4 xl:grid-cols-2">
               {loading && <div className="panel-card chart-card grid place-items-center text-xs text-slate-500">Loading readings from API…</div>}
               {!loading && readings.length === 0 && <div className="panel-card chart-card grid place-items-center text-xs text-slate-500">No historical sensor readings yet.</div>}
               {!loading && readings.length > 0 && <>
-              <Suspense fallback={<div className="panel-card chart-card grid place-items-center text-xs text-slate-500">Loading simulated charts…</div>}>
+              <Suspense fallback={<div className="panel-card chart-card grid place-items-center text-xs text-slate-500">Loading charts…</div>}>
                 {readings.some((item) => item.temperature !== undefined) && <SensorChart title="Temperature" subtitle="Stored sensor readings" unit="°C" dataKey="temperature" data={readings} color="#43d9f5" gradientId="tempGradient" icon="temperature" />}
                 {readings.some((item) => item.humidity !== undefined) && <SensorChart title="Humidity" subtitle="Stored sensor readings" unit="%" dataKey="humidity" data={readings} color="#a98bff" gradientId="humidityGradient" icon="humidity" />}
               </Suspense>
@@ -114,8 +116,14 @@ function App() {
               <section id="alerts" className="scroll-mt-24"><AlertsPanel alerts={apiAlerts} loading={loading} error={error} onChanged={refresh} /></section>
             </div>
           </div>
+          <div className="mt-7 grid items-start gap-4 xl:grid-cols-2">
+            <ActivityFeed onNavigate={navigate} />
+            <section className="panel-card flex flex-col justify-between p-5"><div><p className="eyebrow"><BarChart3 size={13} /> ANALYTICS</p><h3 className="mt-1 text-sm font-semibold text-white">Explore historical measurements</h3><p className="mt-1 text-xs leading-5 text-slate-500">Date, project aur device filters ke saath stored telemetry, volume aur observed connection history dekhein.</p></div><a href="#analytics-page" onClick={() => navigate('analytics')} className="mt-4 text-xs font-medium text-cyan-200 hover:text-cyan-100">Open Advanced Analytics ↗</a></section>
+          </div>
           <DeviceRegistry />
           <ProjectManager />
+          <Suspense fallback={<div className="panel-card mt-10 p-8 text-center text-xs text-slate-500">Loading advanced analytics…</div>}><AnalyticsPage /></Suspense>
+          <ActivityHistory />
           <footer className="mt-12 flex flex-col gap-2 border-t border-white/[0.06] pt-5 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 NexLab IoT Command Center <span className="mx-1 text-slate-700">·</span> Phase 3 registry</span>
             <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-cyan-500" /> Registry API · Hardware transport inactive</span>

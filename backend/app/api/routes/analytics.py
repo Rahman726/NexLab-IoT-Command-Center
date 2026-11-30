@@ -8,12 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import ActivityEvent, Device, SensorReading
+from app.services.datetime_utils import as_utc
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
-
-
-def _bucket(timestamp: datetime) -> str:
-    return timestamp.date().isoformat()
 
 
 @router.get("/overview")
@@ -26,8 +23,8 @@ def analytics_overview(
     db: Session = Depends(get_db),
 ) -> dict:
     now = datetime.now(timezone.utc)
-    end_at = end or now
-    start_at = start or end_at - timedelta(days=30)
+    end_at = as_utc(end) if end else now
+    start_at = as_utc(start) if start else end_at - timedelta(days=30)
     if start_at > end_at:
         raise HTTPException(status_code=422, detail="Start date must be before end date.")
 
@@ -42,24 +39,30 @@ def analytics_overview(
     rows.reverse()
 
     grouped: dict[str, list] = {}
-    metrics: dict[str, dict] = {}
-    volume: dict[str, int] = {}
-    latest: dict[str, dict] = {}
     for row in rows:
         grouped.setdefault(row.sensor_type, []).append({
-            "timestamp": row.recorded_at.isoformat(), "value": row.value, "unit": row.unit,
+            "timestamp": as_utc(row.recorded_at).isoformat(), "value": row.value, "unit": row.unit,
             "device_id": row.device_id, "source": row.source,
         })
-        volume[_bucket(row.recorded_at)] = volume.get(_bucket(row.recorded_at), 0) + 1
-        metric = metrics.setdefault(row.sensor_type, {"count": 0, "min": row.value, "max": row.value, "sum": 0.0, "unit": row.unit})
-        metric["count"] += 1
-        metric["min"] = min(metric["min"], row.value)
-        metric["max"] = max(metric["max"], row.value)
-        metric["sum"] += row.value
-        latest[row.sensor_type] = {"value": row.value, "unit": row.unit, "timestamp": row.recorded_at.isoformat(), "source": row.source}
-    for key, metric in metrics.items():
-        metric["average"] = metric.pop("sum") / metric["count"] if metric["count"] else None
-        metric["latest"] = latest[key]
+    aggregates = db.execute(select(
+        SensorReading.sensor_type, func.count(SensorReading.id), func.min(SensorReading.value),
+        func.max(SensorReading.value), func.avg(SensorReading.value),
+    ).join(Device, SensorReading.device_id == Device.id).where(*conditions).group_by(SensorReading.sensor_type)).all()
+    metrics: dict[str, dict] = {}
+    for name, count, minimum, maximum, average in aggregates:
+        last_row = db.scalar(select(SensorReading).join(Device, SensorReading.device_id == Device.id)
+                             .where(*conditions, SensorReading.sensor_type == name)
+                             .order_by(SensorReading.recorded_at.desc(), SensorReading.id.desc()).limit(1))
+        metrics[name] = {
+            "count": count, "min": minimum, "max": maximum, "average": average,
+            "unit": last_row.unit if last_row else None,
+            "latest": {"value": last_row.value, "unit": last_row.unit,
+                           "timestamp": as_utc(last_row.recorded_at).isoformat(), "source": last_row.source} if last_row else None,
+        }
+    volume_rows = db.execute(select(func.date(SensorReading.recorded_at), func.count(SensorReading.id))
+                             .join(Device, SensorReading.device_id == Device.id).where(*conditions)
+                             .group_by(func.date(SensorReading.recorded_at)).order_by(func.date(SensorReading.recorded_at))).all()
+    volume = [{"date": day, "count": count} for day, count in volume_rows]
 
     device_query = select(Device.id, Device.status).where(Device.archived_at.is_(None))
     if project_id is not None:
@@ -67,7 +70,9 @@ def analytics_overview(
     if device_id is not None:
         device_query = device_query.where(Device.id == device_id)
     status_counts = {"online": 0, "offline": 0, "unknown": 0, "other": 0}
-    for _, device_status in db.execute(device_query):
+    device_ids = []
+    for observed_id, device_status in db.execute(device_query):
+        device_ids.append(observed_id)
         status_counts[device_status if device_status in {"online", "offline", "unknown"} else "other"] += 1
 
     event_conditions = [
@@ -84,7 +89,7 @@ def analytics_overview(
     for event in connection_events:
         if event.device_id is not None:
             transitions.setdefault(event.device_id, []).append(
-                (event.created_at, event.event_type == "device.connected"))
+                (as_utc(event.created_at), event.event_type == "device.connected"))
     uptime = []
     for observed_device, events in transitions.items():
         before = [item for item in events if item[0] <= start_at]
@@ -111,7 +116,12 @@ def analytics_overview(
         uptime.append({"device_id": observed_device, "available": observed_seconds > 0,
                        "percent": round(online_seconds * 100 / observed_seconds, 2) if observed_seconds else None,
                        "seconds_online": online_seconds, "seconds_observed": observed_seconds,
-                       "coverage_from": coverage_from.isoformat()})
+                       "coverage_from": as_utc(coverage_from).isoformat()})
+    for observed_device in device_ids:
+        if observed_device not in transitions:
+            uptime.append({"device_id": observed_device, "available": False, "percent": None,
+                           "seconds_online": None, "seconds_observed": 0, "coverage_from": None})
+    uptime.sort(key=lambda item: item["device_id"])
 
     communication_conditions = [ActivityEvent.event_type == "telemetry.received",
                                 ActivityEvent.created_at >= start_at, ActivityEvent.created_at <= end_at]
@@ -119,18 +129,17 @@ def analytics_overview(
         communication_conditions.append(ActivityEvent.device_id == device_id)
     if project_id is not None:
         communication_conditions.append(ActivityEvent.project_id == project_id)
-    communication = list(db.scalars(select(ActivityEvent).where(*communication_conditions)).all())
-    communications_by_day: dict[str, int] = {}
-    for event in communication:
-        communications_by_day[_bucket(event.created_at)] = communications_by_day.get(_bucket(event.created_at), 0) + 1
+    communication_rows = db.execute(select(func.date(ActivityEvent.created_at), func.count(ActivityEvent.id))
+                                    .where(*communication_conditions)
+                                    .group_by(func.date(ActivityEvent.created_at)).order_by(func.date(ActivityEvent.created_at))).all()
 
     return {
         "filters": {"start": start_at.isoformat(), "end": end_at.isoformat(), "device_id": device_id, "project_id": project_id},
         "summary": {"total_readings": total, "returned_readings": len(rows), "truncated": total > len(rows),
                     "sensors": metrics, "device_status": status_counts},
         "series": grouped,
-        "telemetry_volume": [{"date": day, "count": count} for day, count in sorted(volume.items())],
-        "communication_activity": [{"date": day, "count": count} for day, count in sorted(communications_by_day.items())],
+        "telemetry_volume": volume,
+        "communication_activity": [{"date": day, "count": count} for day, count in communication_rows],
         "uptime": uptime,
         "uptime_notice": "Uptime is calculated only from recorded connection transitions; devices without history are unavailable.",
     }

@@ -93,9 +93,12 @@ def test_mqtt_client_starts_non_blocking_and_subscribes_to_device_topics():
         assert fake.address == ("127.0.0.1", 1883, 30)
         fake.on_connect(fake, None, {}, 0, None)
         assert client.get("/api/mqtt/status").json()["connected"] is True
+        assert client.get("/api/activity", params={"event_type": "mqtt.connected"}).json()["total"] == 1
         assert fake.subscriptions == [
             ("nexlab/devices/+/telemetry", 1), ("nexlab/devices/+/status", 1),
         ]
+        app.state.mqtt_service._on_disconnect(fake, None, {}, 1, None)
+        assert client.get("/api/activity", params={"event_type": "mqtt.disconnected"}).json()["total"] == 1
     assert fake.stopped
 
 
@@ -133,6 +136,14 @@ def test_valid_simulated_mqtt_telemetry_is_authenticated_persisted_and_broadcast
         assert {reading["source"] for reading in readings} == {"mqtt"}
         assert len(emitted) == 2
         assert all(event["type"] == "sensor_reading.created" for event in emitted)
+        telemetry_activity = client.get("/api/activity", params={
+            "device_id": device["id"], "event_type": "telemetry.received",
+        }).json()
+        assert telemetry_activity["total"] == 1
+        assert telemetry_activity["items"][0]["source"] == "mqtt"
+        assert client.get("/api/activity", params={
+            "device_id": device["id"], "event_type": "device.connected",
+        }).json()["total"] == 1
         saved_device = client.get(f"/api/devices/{device['id']}").json()
         assert saved_device["status"] == "online"
         assert saved_device["last_seen_at"] is not None

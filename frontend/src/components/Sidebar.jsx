@@ -1,11 +1,12 @@
-import { Activity, Bell, ChartNoAxesCombined, Cpu, FolderKanban, LayoutDashboard, Network, Settings2, X } from 'lucide-react'
+import { Activity, Bell, ChartNoAxesCombined, Cpu, FolderKanban, History, LayoutDashboard, Network, Settings2, X } from 'lucide-react'
 
 const items = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, target: 'dashboard' },
   { id: 'devices', label: 'Devices', icon: Cpu, target: 'devices' },
   { id: 'projects', label: 'Projects', icon: FolderKanban, target: 'projects' },
   { id: 'registry', label: 'Device Registry', icon: Network, target: 'registry' },
-  { id: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined, target: 'analytics' },
+  { id: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined, target: 'analytics-page' },
+  { id: 'activity', label: 'Activity History', icon: History, target: 'activity-page' },
   { id: 'alerts', label: 'Alerts', icon: Bell, target: 'alerts' },
   { id: 'settings', label: 'Settings', icon: Settings2, target: 'settings' },
 ]
