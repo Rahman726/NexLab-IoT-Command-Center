@@ -3,9 +3,9 @@ import { X } from 'lucide-react'
 
 const fieldClass = 'mt-1.5 w-full rounded-lg border border-white/10 bg-[#0b1019] px-3 py-2.5 text-sm text-slate-200 outline-none transition focus:border-cyan-400/50'
 
-function AddDeviceForm({ projects, options, onClose, onSubmit, saving, serverError }) {
-  const [metadataText, setMetadataText] = useState('{}')
-  const [selectedCapabilities, setSelectedCapabilities] = useState([])
+function AddDeviceForm({ projects, options, onClose, onSubmit, saving, serverError, device = null }) {
+  const [metadataText, setMetadataText] = useState(() => JSON.stringify(device?.metadata || {}, null, 2))
+  const [selectedCapabilities, setSelectedCapabilities] = useState(() => device?.capabilities || [])
   const [formError, setFormError] = useState('')
 
   function toggleCapability(value) {
@@ -48,7 +48,7 @@ function AddDeviceForm({ projects, options, onClose, onSubmit, saving, serverErr
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section role="dialog" aria-modal="true" aria-labelledby="add-device-title" className="my-4 w-full max-w-3xl rounded-2xl border border-white/10 bg-[#0d121d] p-5 shadow-2xl sm:p-7">
         <div className="mb-5 flex items-start justify-between gap-4">
-          <div><p className="eyebrow">UNIVERSAL REGISTRY</p><h3 id="add-device-title" className="mt-1 text-xl font-semibold text-white">Add device</h3><p className="mt-1 text-xs text-slate-500">Yeh registry entry hai; is se hardware connection start nahi hota.</p></div>
+          <div><p className="eyebrow">UNIVERSAL REGISTRY</p><h3 id="add-device-title" className="mt-1 text-xl font-semibold text-white">{device ? 'Edit device' : 'Add device'}</h3><p className="mt-1 text-xs text-slate-500">Yeh registry entry hai; is se hardware connection start nahi hota.</p></div>
           <button type="button" className="icon-button" aria-label="Close add device form" onClick={onClose}><X size={18} /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -73,7 +73,7 @@ function AddDeviceForm({ projects, options, onClose, onSubmit, saving, serverErr
           {(formError || serverError) && <p role="alert" className="text-xs text-rose-300">{formError || serverError}</p>}
           <div className="flex flex-col-reverse justify-end gap-2 border-t border-white/[0.07] pt-4 sm:flex-row">
             <button type="button" className="rounded-lg border border-white/10 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/[0.04]" onClick={onClose}>Cancel</button>
-            <button type="submit" disabled={saving} className="rounded-lg bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-wait disabled:opacity-60">{saving ? 'Saving…' : 'Add to registry'}</button>
+            <button type="submit" disabled={saving} className="rounded-lg bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-wait disabled:opacity-60">{saving ? 'Saving…' : device ? 'Save changes' : 'Add to registry'}</button>
           </div>
         </form>
       </section>
