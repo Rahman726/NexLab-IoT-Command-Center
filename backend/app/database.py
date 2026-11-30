@@ -19,17 +19,29 @@ _SQLITE_DEVICE_COLUMNS = {
     "capabilities": "JSON NOT NULL DEFAULT '[]'",
 }
 
+_SQLITE_DEVICE_CREDENTIAL_COLUMNS = {
+    "purpose": "VARCHAR(32) NOT NULL DEFAULT 'mqtt_ingest'",
+}
+
 
 def upgrade_existing_schema(engine) -> None:
     """Add Phase 3 device fields to an existing Phase 2 SQLite database."""
-    if engine.dialect.name != "sqlite" or not inspect(engine).has_table("devices"):
+    if engine.dialect.name != "sqlite":
         return
 
-    existing = {column["name"] for column in inspect(engine).get_columns("devices")}
     with engine.begin() as connection:
-        for name, definition in _SQLITE_DEVICE_COLUMNS.items():
-            if name not in existing:
-                connection.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {definition}"))
+        inspector = inspect(connection)
+        if inspector.has_table("devices"):
+            existing = {column["name"] for column in inspector.get_columns("devices")}
+            for name, definition in _SQLITE_DEVICE_COLUMNS.items():
+                if name not in existing:
+                    connection.execute(text(f"ALTER TABLE devices ADD COLUMN {name} {definition}"))
+        inspector = inspect(connection)
+        if inspector.has_table("device_credentials"):
+            existing = {column["name"] for column in inspector.get_columns("device_credentials")}
+            for name, definition in _SQLITE_DEVICE_CREDENTIAL_COLUMNS.items():
+                if name not in existing:
+                    connection.execute(text(f"ALTER TABLE device_credentials ADD COLUMN {name} {definition}"))
 
 
 def create_database_engine(database_url: str):

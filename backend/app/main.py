@@ -13,10 +13,15 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.router import api_router
 from app.api.routes.sensors import websocket_router
-from app.config import CORS_ORIGINS, DATABASE_URL, SEED_DEMO_DATA
+from app.config import (
+    CORS_ORIGINS, DATABASE_URL, MQTT_BROKER_HOST, MQTT_BROKER_PORT,
+    MQTT_CLIENT_ID, MQTT_ENABLED, MQTT_PASSWORD, MQTT_TLS_CA_CERTS,
+    MQTT_TLS_ENABLED, MQTT_USERNAME, SEED_DEMO_DATA,
+)
 from app.database import create_database_engine, create_session_factory, upgrade_existing_schema
 from app.models import Base
 from app.services.seed import seed_database
+from app.services.mqtt_client import MQTTClientService
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +30,24 @@ def create_app(
     database_url: str | None = None,
     *,
     seed_data: bool | None = None,
+    mqtt_enabled: bool | None = None,
+    mqtt_client_factory=None,
 ) -> FastAPI:
     engine = create_database_engine(database_url or DATABASE_URL)
     session_factory: sessionmaker = create_session_factory(engine)
     should_seed = SEED_DEMO_DATA if seed_data is None else seed_data
+    mqtt_service = MQTTClientService(
+        session_factory,
+        enabled=MQTT_ENABLED if mqtt_enabled is None else mqtt_enabled,
+        host=MQTT_BROKER_HOST,
+        port=MQTT_BROKER_PORT,
+        username=MQTT_USERNAME,
+        password=MQTT_PASSWORD,
+        client_id=MQTT_CLIENT_ID,
+        tls_enabled=MQTT_TLS_ENABLED,
+        tls_ca_certs=MQTT_TLS_CA_CERTS,
+        client_factory=mqtt_client_factory,
+    )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -36,7 +55,12 @@ def create_app(
         Base.metadata.create_all(bind=engine)
         if should_seed:
             seed_database(session_factory)
-        yield
+        application.state.mqtt_service = mqtt_service
+        await mqtt_service.start()
+        try:
+            yield
+        finally:
+            await mqtt_service.stop()
         engine.dispose()
 
     application = FastAPI(
@@ -50,6 +74,7 @@ def create_app(
     )
     application.state.engine = engine
     application.state.session_factory = session_factory
+    application.state.mqtt_service = mqtt_service
 
     application.add_middleware(
         CORSMiddleware,

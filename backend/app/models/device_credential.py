@@ -17,6 +17,7 @@ class DeviceCredential(Base):
     )
     credential_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     credential_prefix: Mapped[str] = mapped_column(String(12), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(32), nullable=False, default="mqtt_ingest")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )

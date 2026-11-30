@@ -32,3 +32,14 @@ def _read_origins() -> list[str]:
 DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
 CORS_ORIGINS = _read_origins()
 SEED_DEMO_DATA = _read_bool("SEED_DEMO_DATA", True)
+
+# MQTT stays opt-in so the existing local startup script remains useful without
+# Docker/Mosquitto installed. Credentials are read only from the environment.
+MQTT_ENABLED = _read_bool("MQTT_ENABLED", False)
+MQTT_BROKER_HOST = os.getenv("MQTT_BROKER_HOST", "127.0.0.1")
+MQTT_BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+MQTT_USERNAME = os.getenv("MQTT_USERNAME") or None
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD") or None
+MQTT_CLIENT_ID = os.getenv("MQTT_CLIENT_ID", "nexlab-backend")
+MQTT_TLS_ENABLED = _read_bool("MQTT_TLS_ENABLED", False)
+MQTT_TLS_CA_CERTS = os.getenv("MQTT_TLS_CA_CERTS") or None

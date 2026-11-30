@@ -9,11 +9,13 @@ import AlertsPanel from './components/AlertsPanel.jsx'
 import DeviceRegistry from './components/DeviceRegistry.jsx'
 import { initialControls } from './data/mockData.js'
 import { useDashboardData } from './lib/useDashboardData.js'
+import { useMqttStatus } from './lib/useMqttStatus.js'
 
 const SensorChart = lazy(() => import('./components/SensorChart.jsx'))
 
 function App() {
   const { devices: apiDevices, readings, latestByDevice, alerts: apiAlerts, loading, error, live } = useDashboardData()
+  const mqtt = useMqttStatus()
   const devices = apiDevices.map((device) => {
     const reading = latestByDevice.get(device.id) || {}
     return { ...device, type: device.category, online: device.status === 'online', signal: null, battery: null,
@@ -51,6 +53,11 @@ function App() {
           <div className="flex items-center gap-2 sm:gap-3">
             <label className="search-box hidden md:flex"><Search size={16} className="shrink-0 text-slate-500" /><input aria-label="Search devices" placeholder="Search devices..." value={query} onChange={(event) => setQuery(event.target.value)} /><kbd>⌘ K</kbd></label>
             <div className="simulation-pill"><span className="pulse-dot" /><span className="hidden sm:inline">Simulation</span><span className="sm:hidden">Demo</span></div>
+            <div className="simulation-pill" role="status" aria-live="polite" title="MQTT broker connection state">
+              <span className={'pulse-dot ' + (mqtt?.connected ? '' : 'opacity-40')} />
+              <span className="hidden sm:inline">{mqtt?.connected ? 'MQTT connected' : mqtt?.state === 'connecting' ? 'MQTT connecting' : mqtt?.state === 'error' ? 'MQTT error' : mqtt?.state === 'unavailable' ? 'MQTT unavailable' : 'MQTT disabled'}</span>
+              <span className="sm:hidden">{mqtt?.connected ? 'MQTT' : 'MQTT off'}</span>
+            </div>
             <button className="icon-button relative" aria-label="Notifications"><Bell size={18} /><span className="notification-dot" /></button>
             <button className="profile-chip hidden sm:flex" aria-label="Demo profile"><span className="avatar">NC</span><span className="hidden text-left md:block"><strong>Demo operator</strong><small>Local preview</small></span><ChevronDown size={14} className="text-slate-500" /></button>
           </div>
