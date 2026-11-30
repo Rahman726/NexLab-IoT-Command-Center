@@ -14,7 +14,7 @@ import { useMqttStatus } from './lib/useMqttStatus.js'
 const SensorChart = lazy(() => import('./components/SensorChart.jsx'))
 
 function App() {
-  const { devices: apiDevices, readings, latestByDevice, alerts: apiAlerts, loading, error, live } = useDashboardData()
+  const { devices: apiDevices, readings, latestByDevice, alerts: apiAlerts, loading, error, live, refresh } = useDashboardData()
   const mqtt = useMqttStatus()
   const devices = apiDevices.map((device) => {
     const reading = latestByDevice.get(device.id) || {}
@@ -26,6 +26,9 @@ function App() {
   const [activeNav, setActiveNav] = useState('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
   const onlineCount = apiDevices.filter((device) => device.status === 'online').length
+  const offlineCount = apiDevices.filter((device) => device.status === 'offline').length
+  const unknownCount = apiDevices.filter((device) => device.status === 'unknown').length
+  const activeAlertCount = apiAlerts.filter((alert) => alert.status !== 'resolved').length
 
   const averages = useMemo(() => {
     const temperature = readings.filter((reading) => reading.temperature !== undefined).map((reading) => reading.temperature)
@@ -72,6 +75,10 @@ function App() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard label="Total devices" value={loading ? '—' : String(devices.length)} unit="devices" change="Database registry" icon="devices" tone="cyan" />
               <MetricCard label="Online devices" value={loading ? '—' : String(onlineCount)} unit={'of ' + devices.length} change="Reported registry status" icon="online" tone="green" />
+              <MetricCard label="Offline devices" value={loading ? '—' : String(offlineCount)} unit="devices" change="Reported registry status" icon="offline" tone="orange" />
+              <MetricCard label="Unknown status" value={loading ? '—' : String(unknownCount)} unit="devices" change="Status not reported" icon="unknown" tone="violet" />
+              <MetricCard label="Active alerts" value={loading ? '—' : String(activeAlertCount)} unit="open / acknowledged" change="Unresolved API alerts" icon="alerts" tone="orange" />
+              <MetricCard label="Backend status" value={loading ? '—' : error ? 'Offline' : 'Connected'} unit="API" change="Health via API requests" icon="backend" tone={error ? 'orange' : 'green'} />
               <MetricCard label="Latest temperature" value={averages.temperature == null ? '—' : averages.temperature.toFixed(1)} unit="°C" change="Latest stored telemetry" icon="temperature" tone="orange" />
               <MetricCard label="Latest humidity" value={averages.humidity == null ? '—' : averages.humidity.toFixed(0)} unit="%" change="Latest stored telemetry" icon="humidity" tone="violet" />
             </div>
@@ -103,7 +110,7 @@ function App() {
             </section>
             <div className="grid items-start gap-7 sm:grid-cols-2 2xl:grid-cols-1">
               <section id="settings" className="scroll-mt-24"><ControlPanel controls={controls} onToggle={toggleControl} /></section>
-              <section id="alerts" className="scroll-mt-24"><AlertsPanel alerts={apiAlerts} loading={loading} error={error} /></section>
+              <section id="alerts" className="scroll-mt-24"><AlertsPanel alerts={apiAlerts} loading={loading} error={error} onChanged={refresh} /></section>
             </div>
           </div>
           <DeviceRegistry />

@@ -8,6 +8,8 @@ The repository contains the Phase 1 dashboard, Phase 2 local API, Phase 3 univer
 
 Phase 2.5 connects dashboard device counts/status, latest sensor summaries, historical charts, registry records, and alerts to the FastAPI/SQLite API. The dashboard listens for new sensor readings on `/ws/sensors` and refreshes API snapshots periodically. Device registration is persisted through `POST /api/devices`. Phase 3.5 can ingest authenticated MQTT telemetry into SQLite; API and MQTT readings are labeled by source. Control-panel switches still change local preview state only; no hardware commands are sent. Empty API telemetry is shown as empty rather than generated sensor data.
 
+The management API also supports partial device and project updates, alert status changes, and reversible device archiving. Archived devices are excluded from the active registry by default; their device record, credentials, alerts, and telemetry remain stored and can be restored. MQTT telemetry updates the device's last-seen timestamp and marks telemetry-reporting devices online. The dashboard shows online/offline/unknown device counts, unresolved alerts, and API availability.
+
 ## Project goals
 
 - Provide a clear, centralized view of IoT device health and activity.
@@ -19,6 +21,9 @@ Phase 2.5 connects dashboard device counts/status, latest sensor summaries, hist
 ## Planned features
 
 - Device registration, groups, metadata, and connection status.
+- Persistent device editing, reversible archiving, search, and project filtering.
+- Project descriptions and membership management through the API.
+- Alert acknowledgement and resolution through the API.
 - Live and historical telemetry views.
 - Threshold-based alerts and an event history.
 - Authenticated device commands for supported hardware.
@@ -237,6 +242,15 @@ NexLab-IoT-Command-Center/
 ~~~
 
 The dashboard simulation, project/device registry, and local-development API are implemented. Physical transport and firmware integration remain later phases.
+
+### Current management endpoints
+
+- `PATCH /api/devices/{device_id}` updates supplied device fields.
+- `DELETE /api/devices/{device_id}` archives the device without deleting stored history.
+- `POST /api/devices/{device_id}/restore` reactivates an archived device.
+- `PATCH /api/projects/{project_id}` updates project details; `DELETE` removes the project and leaves its devices unassigned.
+- `PATCH /api/alerts/{alert_id}` accepts `open`, `acknowledged`, or `resolved` status.
+- `GET /api/devices?include_archived=true` includes archived records.
 
 ## Security principles
 

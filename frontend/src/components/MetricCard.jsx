@@ -1,7 +1,7 @@
-import { Activity, Cpu, Droplets, Thermometer, TrendingUp } from 'lucide-react'
+import { Activity, CircleAlert, CircleHelp, Cpu, Droplets, Server, Thermometer, TrendingUp, WifiOff } from 'lucide-react'
 import { motion } from 'framer-motion'
 
-const iconMap = { devices: Cpu, online: Activity, temperature: Thermometer, humidity: Droplets }
+const iconMap = { devices: Cpu, online: Activity, offline: WifiOff, unknown: CircleHelp, alerts: CircleAlert, backend: Server, temperature: Thermometer, humidity: Droplets }
 
 function MetricCard({ label, value, unit, change, icon, tone }) {
   const Icon = iconMap[icon] || Activity

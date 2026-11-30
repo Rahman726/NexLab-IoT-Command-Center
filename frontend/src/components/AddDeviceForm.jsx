@@ -53,15 +53,15 @@ function AddDeviceForm({ projects, options, onClose, onSubmit, saving, serverErr
         </div>
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-xs text-slate-400">Device name *<input className={fieldClass} name="name" required minLength={1} maxLength={100} placeholder="e.g. Lab climate sensor" /></label>
-            <label className="text-xs text-slate-400">Project<select className={fieldClass} name="project_id" defaultValue=""><option value="">Unassigned</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
-            <label className="text-xs text-slate-400">Device category<select className={fieldClass} name="category" defaultValue="custom" required>{options.categories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="text-xs text-slate-400">Device type *<input className={fieldClass} name="device_type" required maxLength={50} defaultValue="sensor" placeholder="sensor, controller, gateway" /></label>
-            <label className="text-xs text-slate-400">Manufacturer<input className={fieldClass} name="manufacturer" maxLength={100} placeholder="Optional" /></label>
-            <label className="text-xs text-slate-400">Model<input className={fieldClass} name="model" maxLength={100} placeholder="Optional" /></label>
-            <label className="text-xs text-slate-400">Connection protocol<select className={fieldClass} name="connection_protocol" defaultValue="custom" required>{options.protocols.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="text-xs text-slate-400">Registry status<select className={fieldClass} name="status" defaultValue="unknown" required>{options.statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="text-xs text-slate-400 sm:col-span-2">Location<input className={fieldClass} name="location" maxLength={160} placeholder="Room, lab or area (optional)" /></label>
+            <label className="text-xs text-slate-400">Device name *<input className={fieldClass} name="name" required minLength={1} maxLength={100} defaultValue={device?.name || ''} placeholder="e.g. Lab climate sensor" /></label>
+            <label className="text-xs text-slate-400">Project<select className={fieldClass} name="project_id" defaultValue={device?.project_id ?? ''}><option value="">Unassigned</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+            <label className="text-xs text-slate-400">Device category<select className={fieldClass} name="category" defaultValue={device?.category || 'custom'} required>{options.categories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+            <label className="text-xs text-slate-400">Device type *<input className={fieldClass} name="device_type" required maxLength={50} defaultValue={device?.device_type || 'sensor'} placeholder="sensor, controller, gateway" /></label>
+            <label className="text-xs text-slate-400">Manufacturer<input className={fieldClass} name="manufacturer" maxLength={100} defaultValue={device?.manufacturer || ''} placeholder="Optional" /></label>
+            <label className="text-xs text-slate-400">Model<input className={fieldClass} name="model" maxLength={100} defaultValue={device?.model || ''} placeholder="Optional" /></label>
+            <label className="text-xs text-slate-400">Connection protocol<select className={fieldClass} name="connection_protocol" defaultValue={device?.connection_protocol || 'custom'} required>{options.protocols.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+            <label className="text-xs text-slate-400">Registry status<select className={fieldClass} name="status" defaultValue={device?.status || 'unknown'} required>{options.statuses.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+            <label className="text-xs text-slate-400 sm:col-span-2">Location<input className={fieldClass} name="location" maxLength={160} defaultValue={device?.location || ''} placeholder="Room, lab or area (optional)" /></label>
           </div>
           <fieldset>
             <legend className="text-xs text-slate-400">Capabilities</legend>
