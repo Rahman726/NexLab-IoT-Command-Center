@@ -156,3 +156,33 @@ def test_development_seed_is_idempotent():
         assert len(seeded_client.get("/api/devices").json()) == 3
         assert len(seeded_client.get("/api/sensors/readings").json()) == 4
         assert len(seeded_client.get("/api/alerts").json()) == 2
+
+
+def test_project_update_and_delete_preserve_associated_device(client):
+    project, device = create_project_and_device(client)
+    updated = client.patch(f"/api/projects/{project['id']}", json={"description": "Updated notes"})
+    assert updated.status_code == 200
+    assert updated.json()["description"] == "Updated notes"
+
+    deleted = client.delete(f"/api/projects/{project['id']}")
+    assert deleted.status_code == 204
+    preserved_device = client.get(f"/api/devices/{device['id']}")
+    assert preserved_device.status_code == 200
+    assert preserved_device.json()["project_id"] is None
+
+
+def test_alert_status_actions_and_validation(client):
+    _, device = create_project_and_device(client)
+    with client.app.state.session_factory() as session:
+        from app.models import Alert
+
+        alert = Alert(device_id=device["id"], title="Test alert", message="Test-only alert")
+        session.add(alert)
+        session.commit()
+        alert_id = alert.id
+
+    acknowledged = client.patch(f"/api/alerts/{alert_id}", json={"status": "acknowledged"})
+    assert acknowledged.status_code == 200
+    assert acknowledged.json()["status"] == "acknowledged"
+    assert client.get("/api/alerts", params={"status": "acknowledged"}).json()[0]["id"] == alert_id
+    assert client.patch(f"/api/alerts/{alert_id}", json={"status": "bad-status"}).status_code == 422

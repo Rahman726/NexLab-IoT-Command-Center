@@ -133,7 +133,9 @@ def test_valid_simulated_mqtt_telemetry_is_authenticated_persisted_and_broadcast
         assert {reading["source"] for reading in readings} == {"mqtt"}
         assert len(emitted) == 2
         assert all(event["type"] == "sensor_reading.created" for event in emitted)
-        assert client.get(f"/api/devices/{device['id']}").json()["status"] == "online"
+        saved_device = client.get(f"/api/devices/{device['id']}").json()
+        assert saved_device["status"] == "online"
+        assert saved_device["last_seen_at"] is not None
 
 
 def test_unknown_unauthorized_malformed_and_topic_mismatch_messages_are_rejected():

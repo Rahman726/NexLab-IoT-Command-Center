@@ -127,6 +127,33 @@ def test_device_details_returns_not_found_for_unknown_id(client):
     assert response.status_code == 404
 
 
+def test_device_update_archive_restore_preserves_telemetry(client):
+    created = client.post("/api/devices", json={
+        "name": "Archive lifecycle test", "capabilities": ["temperature_sensor"],
+    }).json()
+    reading = client.post("/api/sensors/readings", json={
+        "device_id": created["id"], "sensor_type": "temperature", "value": 20.5, "unit": "°C",
+    })
+    assert reading.status_code == 201
+
+    updated = client.patch(f"/api/devices/{created['id']}", json={"name": "Updated lifecycle test"})
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Updated lifecycle test"
+    assert updated.json()["last_seen_at"] is not None
+
+    archived = client.delete(f"/api/devices/{created['id']}")
+    assert archived.status_code == 204
+    assert all(row["id"] != created["id"] for row in client.get("/api/devices").json())
+    archived_rows = client.get("/api/devices", params={"include_archived": "true"}).json()
+    assert any(row["id"] == created["id"] and row["archived_at"] for row in archived_rows)
+    assert client.get("/api/sensors/readings", params={"device_id": created["id"]}).json()[0]["id"] == reading.json()["id"]
+
+    restored = client.post(f"/api/devices/{created['id']}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["archived_at"] is None
+    assert any(row["id"] == created["id"] for row in client.get("/api/devices").json())
+
+
 def test_phase_two_device_table_migrates_additively():
     engine = create_engine("sqlite:///:memory:")
     with engine.begin() as connection:

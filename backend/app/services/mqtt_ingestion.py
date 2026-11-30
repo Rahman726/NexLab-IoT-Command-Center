@@ -146,7 +146,7 @@ class MQTTIngestionService:
             device.last_seen_at = timestamp
             if message.status is not None:
                 device.status = message.status.value
-            elif message.message_type == DeviceMessageType.HEARTBEAT:
+            elif message.message_type in {DeviceMessageType.HEARTBEAT, DeviceMessageType.TELEMETRY}:
                 device.status = DeviceStatus.ONLINE.value
             session.commit()
             for reading in readings:
