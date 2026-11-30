@@ -49,6 +49,11 @@ function DeviceRegistry() {
   }
 
   useEffect(() => { loadRegistry() }, [])
+  useEffect(() => {
+    const refreshAfterProjectChange = () => loadRegistry()
+    window.addEventListener('nexlab:projects-changed', refreshAfterProjectChange)
+    return () => window.removeEventListener('nexlab:projects-changed', refreshAfterProjectChange)
+  }, [])
 
   async function saveDevice(payload) {
     setSaving(true)

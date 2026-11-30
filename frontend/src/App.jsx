@@ -7,6 +7,7 @@ import DeviceCard from './components/DeviceCard.jsx'
 import ControlPanel from './components/ControlPanel.jsx'
 import AlertsPanel from './components/AlertsPanel.jsx'
 import DeviceRegistry from './components/DeviceRegistry.jsx'
+import ProjectManager from './components/ProjectManager.jsx'
 import { initialControls } from './data/mockData.js'
 import { useDashboardData } from './lib/useDashboardData.js'
 import { useMqttStatus } from './lib/useMqttStatus.js'
@@ -114,6 +115,7 @@ function App() {
             </div>
           </div>
           <DeviceRegistry />
+          <ProjectManager />
           <footer className="mt-12 flex flex-col gap-2 border-t border-white/[0.06] pt-5 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 NexLab IoT Command Center <span className="mx-1 text-slate-700">·</span> Phase 3 registry</span>
             <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-cyan-500" /> Registry API · Hardware transport inactive</span>
