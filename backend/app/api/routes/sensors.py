@@ -47,6 +47,8 @@ async def create_sensor_reading(
         **payload.model_dump(exclude={"recorded_at"}),
         recorded_at=payload.recorded_at or datetime.now(timezone.utc),
     )
+    device = db.get(Device, payload.device_id)
+    device.last_seen_at = reading.recorded_at
     db.add(reading)
     db.commit()
     db.refresh(reading)

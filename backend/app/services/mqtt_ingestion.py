@@ -143,6 +143,7 @@ class MQTTIngestionService:
                 raise MQTTMessageRejected("Device authentication failed.")
 
             session.add_all(readings)
+            device.last_seen_at = timestamp
             if message.status is not None:
                 device.status = message.status.value
             elif message.message_type == DeviceMessageType.HEARTBEAT:

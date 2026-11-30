@@ -1,12 +1,12 @@
 """Alert listing endpoint."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Alert
-from app.schemas import AlertRead
+from app.schemas import AlertRead, AlertStatusUpdate
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -28,3 +28,18 @@ def list_alerts(
     if status_filter is not None:
         statement = statement.where(Alert.status == status_filter)
     return list(db.scalars(statement).all())
+
+
+@router.patch("/{alert_id}", response_model=AlertRead)
+def update_alert_status(
+    alert_id: int,
+    payload: AlertStatusUpdate,
+    db: Session = Depends(get_db),
+) -> Alert:
+    alert = db.get(Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+    alert.status = payload.status
+    db.commit()
+    db.refresh(alert)
+    return alert

@@ -12,6 +12,13 @@ class ProjectCreate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
 
 
+class ProjectUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    description: str | None = Field(default=None, max_length=1000)
+
+
 class ProjectRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
